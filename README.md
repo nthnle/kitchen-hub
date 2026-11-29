@@ -143,13 +143,14 @@ Google only lets apps it knows write to a calendar, so you register Kitchen Hub 
 1. On a computer, open [console.cloud.google.com](https://console.cloud.google.com), signed in with the Google account that has the family calendar, and create a project (e.g. "Kitchen Hub").
 2. **APIs & Services → Library:** search for *Google Calendar API* and click **Enable**.
 3. **Google Auth Platform** (or *OAuth consent screen*): fill in an app name ("Kitchen Hub") and your email. For **Audience**, choose **External**.
-4. Still under Audience, click **Publish app** so its status is *In production*. Otherwise Google signs Kitchen Hub out every 7 days. You don't need to send it for verification.
-5. **Clients → Create client:** application type **Desktop app**. Copy the **Client ID** and **Client secret** into `config.json`:
+4. **Branding:** fill in the developer contact email, and for **Application home page** and **Application privacy policy link** use `https://github.com/nthnle/kitchen-hub` and `https://github.com/nthnle/kitchen-hub#privacy`, and under **Authorized domains** add `github.com`. Leave the logo empty: adding one means Google has to review the app first. Save.
+5. **Audience:** click **Publish app** so its status is *In production*. Otherwise Google signs Kitchen Hub out every 7 days. You don't need to send it for verification.
+6. **Clients → Create client:** application type **Desktop app**. Copy the **Client ID** and **Client secret** into `config.json`:
    ```json
    "google": { "clientId": "1234-abc.apps.googleusercontent.com", "clientSecret": "GOCSPX-…" }
    ```
-6. Restart Kitchen Hub. On the kitchen screen, open the Week tab and click **+ Add event**, then **Sign in with Google**. Google warns that the app isn't verified (it's your own app): click **Advanced → Go to Kitchen Hub**, then **Continue**.
-7. Pick the calendar new events should go to, and you're done. To pick another one later, or disconnect, use *Google Calendar settings* at the bottom of the kitchen screen's *Add event* form.
+7. Restart Kitchen Hub. On the kitchen screen, open the Week tab and click **+ Add event**, then **Sign in with Google**. Google warns that the app isn't verified (it's your own app): click **Advanced → Go to Kitchen Hub**, then **Continue**.
+8. Pick the calendar new events should go to, and you're done. To pick another one later, or disconnect, use *Google Calendar settings* at the bottom of the kitchen screen's *Add event* form.
 
 Good to know:
 - Kitchen Hub can only see and change events in the calendars you could already edit, and only uses the one you picked. It never emails the event's guests.
