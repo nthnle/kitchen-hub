@@ -240,11 +240,29 @@ function renderAgenda() {
       el('div', { class: 'p-day-head' },
         el('h2', {}, name, el('span', { class: 'muted small' }, ` · ${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}`)),
         f ? el('span', { class: 'p-day-wx muted small' }, icon(wxKind(f.code)), `${f.hi}° / ${f.lo}°`, f.rain >= 40 ? ` · ${f.rain}%` : '') : null),
-      evs.length ? evs.map((e) => eventRow(e, now)) : el('p', { class: 'muted small' }, 'Nothing planned')));
+      evs.length ? evs.map((e) => editableRow(eventRow(e, now), e)) : el('p', { class: 'muted small' }, 'Nothing planned')));
   }
   document.getElementById('agenda').replaceChildren(...days);
   document.getElementById('agenda-more').hidden = agendaDays >= 28;
+  const can = canEditEvents();
+  document.getElementById('add-event').hidden = !can;
+  document.getElementById('cal-help').textContent = can
+    ? `Tap an event from ${S.google.calendar} to change or delete it. Events added here show up on the kitchen screen right away.`
+    : S.google && S.google.problem ? `${S.google.problem} Until then, events can't be added here.`
+    : 'Add events in your phone\'s calendar app as usual. The kitchen screen checks every 10 minutes, but Google can take a few hours to share a change.';
 }
+// Events from the connected Google calendar open the editor when tapped.
+function editableRow(row, e) {
+  if (!e.gid || !canEditEvents()) return row;
+  row.classList.add('editable');
+  row.setAttribute('role', 'button');
+  row.setAttribute('tabindex', '0');
+  const open = () => openEventEditor({ event: e, onDone: () => load(true) });
+  row.addEventListener('click', open);
+  row.addEventListener('keydown', (k) => { if (k.key === 'Enter') open(); });
+  return row;
+}
+document.getElementById('add-event').addEventListener('click', () => openEventEditor({ onDone: () => load(true) }));
 document.getElementById('agenda-more').addEventListener('click', () => { agendaDays += 7; renderAgenda(); });
 
 // ---------- Chores: one list, filtered by person ----------

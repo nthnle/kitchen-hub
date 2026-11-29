@@ -7,7 +7,7 @@ A family calendar, chore chart, grocery list, notes board and photo frame for a 
 ## What it does
 
 - **Changes with the time of day.** Mornings show a big clock, weather tips ("Cool start — bring a jacket") and a countdown to when you need to leave. Daytime shows today as a timeline, with what's left on the grocery list. Evenings show chores left before bed, tomorrow's plan and the grocery list. Late at night it dims to a quiet clock, and after midnight it turns the monitor off.
-- **Calendar.** Reads your Google or iCloud calendars (and US holidays). Click an event for its time, place and notes. Events titled `Sam: Soccer` show in Sam's color.
+- **Calendar.** Reads your Google or iCloud calendars (and US holidays). Click an event for its time, place and notes. Events titled `Sam: Soccer` show in Sam's color. With Google Calendar connected, add, change and delete events from the kitchen screen or your phone.
 - **Chores.** Daily, weekly or one-time chores per person, with progress rings and weekly stars. A one-time chore nobody finished carries over to the next day, marked "from Sat", until someone checks it off.
 - **Trash night.** Set your pickup days and "Put out the trash" shows up as a chore the evening before.
 - **Groceries.** A shared list with one-click "Add again" buttons for things you buy often. One-offs drop off a month after they were last added; the ✕ beside a button forgets it right away.
@@ -90,6 +90,7 @@ Settings live in `config.json` in the Kitchen Hub folder ([`config.example.json`
 | `photoFrameAfterMinutes` | After this many idle minutes the screen returns to Home, and during the day starts the slideshow. `0` turns the slideshow off. |
 | `slideSeconds` | How long each slideshow photo stays up (default 8; collages get 3 more). Videos always play to the end. |
 | `videoSound` | `true` plays slideshow videos with sound. Off by default. |
+| `google` | `clientId` and `clientSecret` for adding events to Google Calendar. See [Adding events](#adding-events-google-calendar). |
 | `screenOffAt` | When the monitor turns off for the night once nobody's using it (default `"0:00"`, midnight; `false` keeps it on). Any key or touch wakes it, and it turns back on when morning starts. |
 | `showCountdownsWithinDays` | Show a countdown on the kitchen screen once it's this many days away (default 60). The phone page always lists them all. |
 | `trash` | Pickup days, e.g. `[{"name": "Trash", "days": ["Mon", "Thu"]}, {"name": "Recycling", "days": ["Wed"]}]`. The evening before each pickup, "Put out the trash" (or recycling) joins the chores for everyone, or for one person if you add `"person": "Dad"` (they get the star). If nobody does it, it's still there on pickup morning until noon. |
@@ -133,6 +134,30 @@ Treat private calendar links like passwords: anyone who has one can read that ca
 
 **Colors per person:** start an event's title with a name from `people` — `Sam: Soccer` or `Sam - Soccer` shows as "Soccer" in Sam's color; `Sam's recital` keeps its title and gets Sam's color.
 
+### Adding events (Google Calendar)
+
+Optional. Once it's set up, *+ Add event* on the kitchen screen's Week tab and on the phone page's Calendar tab add events to one Google calendar, and tapping one of that calendar's events lets you change or delete it. The changes show up everywhere right away: Kitchen Hub reads that calendar straight from Google instead of through its iCal link, which can lag by hours. Your other calendars stay read-only.
+
+Google only lets apps it knows write to a calendar, so you register Kitchen Hub as your own private app first. It takes about 10 minutes, once:
+
+1. On a computer, open [console.cloud.google.com](https://console.cloud.google.com), signed in with the Google account that has the family calendar, and create a project (e.g. "Kitchen Hub").
+2. **APIs & Services → Library:** search for *Google Calendar API* and click **Enable**.
+3. **Google Auth Platform** (or *OAuth consent screen*): fill in an app name ("Kitchen Hub") and your email. For **Audience**, choose **External**.
+4. Still under Audience, click **Publish app** so its status is *In production*. Otherwise Google signs Kitchen Hub out every 7 days. You don't need to send it for verification.
+5. **Clients → Create client:** application type **Desktop app**. Copy the **Client ID** and **Client secret** into `config.json`:
+   ```json
+   "google": { "clientId": "1234-abc.apps.googleusercontent.com", "clientSecret": "GOCSPX-…" }
+   ```
+6. Restart Kitchen Hub. On the kitchen screen, open the Week tab and click **+ Add event**, then **Sign in with Google**. Google warns that the app isn't verified (it's your own app): click **Advanced → Go to Kitchen Hub**, then **Continue**.
+7. Pick the calendar new events should go to, and you're done. To pick another one later, or disconnect, use *Google Calendar settings* at the bottom of the kitchen screen's *Add event* form.
+
+Good to know:
+- Kitchen Hub can only see and change events in the calendars you could already edit, and only uses the one you picked. It never emails the event's guests.
+- Like everything else in Kitchen Hub, adding and changing events needs no password: anyone on your home Wi-Fi (or your Tailscale network) can do it. Deleting asks twice.
+- A repeating event (swim lessons every Tuesday) changes or deletes only the day you tapped. Change the whole series in Google Calendar.
+- Who: picking *Sam* saves the event as `Sam: …`, so it shows in Sam's color.
+- The sign-in is kept in `data\google.json`. If it stops working (you removed access, or changed your Google password), the screens say so and the calendar is read from its iCal link until you sign in again.
+
 ## Everyday use
 
 ### Home through the day
@@ -168,7 +193,7 @@ The pointer hides itself when the touchpad isn't in use.
 Tabs along the bottom, like an app:
 
 - **Today:** the weather, notes on the kitchen screen, today’s events (what’s on now is marked), a chore ring for each person and what’s on the grocery list. Weather alerts show here too.
-- **Calendar:** the next 7 days as a list, each with its forecast; *Show the next week* for more.
+- **Calendar:** the next 7 days as a list, each with its forecast; *Show the next week* for more. With Google Calendar [connected](#adding-events-google-calendar), *+ Add event*, and tap an event to change or delete it.
 - **Chores:** today’s chores, what’s left first. Tap a name to see only theirs, tap a chore to check it off. Shows this week’s stars.
 - **Groceries:** add, check off, remove with ✕, *Add again* buttons. Works with no signal (see below).
 - **More:** everything you set up once, below.
@@ -186,6 +211,7 @@ Under *More*:
 
 - Check off chores and groceries with a click or tap, or remove a grocery item with its ✕; a few seconds of **Undo** appear in case of a slip.
 - Add groceries and chores directly if the screen has a keyboard.
+- **Week** tab: *+ Add event*, and *Change or delete* on an event's details (with Google Calendar [connected](#adding-events-google-calendar)).
 - **Watch** opens the service in a normal Edge window; close it (✕ or Alt+F4) to come back.
 
 ## Troubleshooting
@@ -196,14 +222,16 @@ Under *More*:
 - **"Couldn't update the calendar":** the calendar link in `config.json` is wrong or was reset. Copy it again.
 - **"Can't reach the Kitchen Hub server":** check `data\server-error.log`. The server restarts itself within a few seconds if it stops.
 - **Slideshow flickers on an older PC:** update the graphics driver. Photos are already shrunk to screen size before they're shown.
-- **Slideshow videos stutter:** check that `npm install` has run since you updated; the slideshow plays a light copy of each video, made with ffmpeg. Copies are kept in `dataslideshow`.
-- **A video never shows in the slideshow:** the PC couldn't convert or play it, so it's skipped (`dataserver-error.log` says why). An iPhone can still play it on the phone page.
+- **Slideshow videos stutter:** check that `npm install` has run since you updated; the slideshow plays a light copy of each video, made with ffmpeg. Copies are kept in `data\slideshow`.
+- **A video never shows in the slideshow:** the PC couldn't convert or play it, so it's skipped (`data\server-error.log` says why). An iPhone can still play it on the phone page.
+- **"Google sign-in expired":** sign in again (Week tab → *+ Add event*). If it happens every week, the Google Cloud app is still in *Testing*; publish it (step 4 of [Adding events](#adding-events-google-calendar)).
+- **Google says "redirect_uri_mismatch" or "invalid client":** the client in `config.json` must be the **Desktop app** type, and the ID and secret must be copied exactly.
 
 ## Privacy
 
 Kitchen Hub has no accounts and no cloud service of its own. Your notes, chores, groceries and photos are stored in the `data` folder on the kitchen PC and never leave your home network (or your private Tailscale network, if you [use it away from home](#using-it-away-from-home)). To get its information, the PC contacts:
 
-- your calendar providers (the links in `config.json`),
+- your calendar providers (the links in `config.json`), and Google's Calendar API if you [connected it](#adding-events-google-calendar),
 - [Open-Meteo](https://open-meteo.com) for weather and air quality, and the [National Weather Service](https://www.weather.gov) for alerts (both only receive your configured location),
 - Google Fonts for the typefaces.
 
@@ -222,6 +250,7 @@ npm start                            # http://localhost:8080 and /phone
 | Path | What it is |
 | --- | --- |
 | `server.js` | Express server: state (`data/state.json`), calendar fetching and parsing, weather alerts, photo uploads, and the JSON API. |
+| `google.js` | Google Calendar: sign-in (OAuth with PKCE, desktop-app client), token refresh, reading the connected calendar, and adding, changing and deleting its events. |
 | `public/index.html`, `public/app.js` | The kitchen screen: time-of-day Home screens, tabs, slideshow, keyboard handling. |
 | `public/phone.html`, `public/phone.js` | The phone page: Today, Calendar, Chores and Groceries tabs, the editors under More, and the offline copy and sync queue. |
 | `public/sw.js` | Lets the phone page open with no signal (over HTTPS). |
@@ -231,7 +260,7 @@ npm start                            # http://localhost:8080 and /phone
 | `scripts/setup.ps1` | One-time Windows setup (run as administrator). |
 | `scripts/start-kiosk.ps1` | Runs at sign-in: keeps the server running and opens Edge full screen. |
 
-The screens poll `/api/version` every few seconds and reload `/api/state` when it changes. Changes go through small JSON endpoints (`POST`/`PUT`/`DELETE` on `/api/chores`, `/api/notes`, `/api/countdowns`, `/api/departures`, `/api/grocery`). Add `?at=<date-time>` to the kitchen screen's URL to preview any time of day, and `&view=calendar` (or `chores`, `grocery`, `watch`) to open another tab; previews never turn the monitor off.
+The screens poll `/api/version` every few seconds and reload `/api/state` when it changes. Changes go through small JSON endpoints (`POST`/`PUT`/`DELETE` on `/api/chores`, `/api/notes`, `/api/countdowns`, `/api/departures`, `/api/grocery`, `/api/events`). Add `?at=<date-time>` to the kitchen screen's URL to preview any time of day, and `&view=calendar` (or `chores`, `grocery`, `watch`) to open another tab; previews never turn the monitor off.
 
 ## License
 

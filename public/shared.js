@@ -254,3 +254,104 @@ function fmtTime(iso) {
   return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(':00', '').replace(' ', '').toLowerCase();
 }
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+
+// ---------- adding and changing events (Google Calendar, see google.js) ----------
+// Events from the connected calendar carry `gid`; only those can be changed.
+// After an expired sign-in this is false, so "Add event" on the kitchen screen leads back to sign-in.
+const canEditEvents = () => !!(S && S.google && S.google.connected && !S.google.problem);
+const hhmm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+// The form for a new event (event = null) or an existing one. `day` is the date a new event starts on.
+function openEventEditor({ event = null, day = new Date(), onDone = () => {} } = {}) {
+  const people = (S && S.people) || [];
+  // "Sam: Soccer" → Sam + "Soccer", so the "Who" picker shows it (the same rule the server uses for colors).
+  let title = event ? event.rawTitle || event.title : '', person = '';
+  for (const p of people) {
+    const m = title.match(new RegExp(`^\\s*${p.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[:\\-–—]\\s*(.+)$`, 'i'));
+    if (m) { person = p.name; title = m[1].trim(); break; }
+  }
+  let date, start, end, endDate;
+  if (event && event.allDay) {
+    date = event.start; endDate = ymd(addDays(new Date(`${event.end}T12:00`), -1)); start = '09:00'; end = '10:00';
+  } else if (event) {
+    const s = new Date(event.start), e = new Date(event.end);
+    date = ymd(s); start = hhmm(s); end = hhmm(e); endDate = date;
+  } else {
+    const s = new Date(day);
+    const n = new Date();
+    s.setHours(ymd(s) === ymd(n) ? Math.min(n.getHours() + 1, 23) : 9, 0, 0, 0); // next full hour today, else 9 AM
+    date = ymd(s); start = hhmm(s); end = hhmm(new Date(s.getTime() + 3600e3)); endDate = date;
+  }
+  const allDay = !!(event && event.allDay);
+  const f = {
+    title: el('input', { value: title, maxlength: 200, placeholder: 'e.g. Soccer practice', 'aria-label': 'Title', required: '' }),
+    person: el('select', { 'aria-label': 'Who' }, el('option', { value: '' }, 'Everyone'), ...people.map((p) => el('option', { value: p.name }, p.name))),
+    date: el('input', { type: 'date', value: date, 'aria-label': 'Date', required: '' }),
+    allDay: el('input', { type: 'checkbox' }),
+    start: el('input', { type: 'time', value: start, 'aria-label': 'Starts' }),
+    end: el('input', { type: 'time', value: end, 'aria-label': 'Ends' }),
+    endDate: el('input', { type: 'date', value: endDate, 'aria-label': 'Last day' }),
+    location: el('input', { value: event ? event.location || '' : '', maxlength: 300, placeholder: 'Where (optional)', 'aria-label': 'Where' }),
+    description: el('textarea', { rows: 2, maxlength: 2000, placeholder: 'Notes (optional)', 'aria-label': 'Notes' }, event ? event.description || '' : ''),
+  };
+  f.person.value = person;
+  f.allDay.checked = allDay;
+  const times = el('div', { class: 'ev-row' }, el('label', {}, 'From', f.start), el('label', {}, 'to', f.end));
+  const days = el('div', { class: 'ev-row' }, el('label', {}, 'Last day', f.endDate));
+  const showTimes = () => { times.hidden = f.allDay.checked; days.hidden = !f.allDay.checked; };
+  f.allDay.addEventListener('change', showTimes);
+  f.date.addEventListener('change', () => { if (f.endDate.value < f.date.value) f.endDate.value = f.date.value; });
+  showTimes();
+  const status = el('p', { class: 'ev-status', role: 'status' });
+  const save = el('button', { class: 'ev-close' }, event ? 'Save' : 'Add event');
+  const del = event ? el('button', { type: 'button', class: 'ghost danger' }, 'Delete') : null;
+  const dlg = el('dialog', { class: 'ev-dialog ev-edit', 'aria-label': event ? 'Change event' : 'Add event' },
+    el('form', {},
+      el('h2', {}, event ? 'Change event' : 'Add event'),
+      event && event.recurring ? el('p', { class: 'muted small' }, 'This is one day of a repeating event. Changes here only affect this day.') : null,
+      f.title,
+      el('div', { class: 'ev-row' }, el('label', {}, 'Who', f.person), el('label', {}, 'Date', f.date)),
+      el('label', { class: 'check-row' }, f.allDay, ' All day'),
+      times, days, f.location, f.description, status,
+      el('div', { class: 'ev-actions' }, save,
+        el('button', { type: 'button', class: 'ghost', onclick: () => dlg.close() }, 'Cancel'), del),
+      // Changing the calendar or disconnecting only works on the kitchen PC itself.
+      !event && ['localhost', '127.0.0.1'].includes(location.hostname) ? el('a', { class: 'ev-settings muted small', href: '/google' }, 'Google Calendar settings') : null));
+
+  async function send(method, url, body) {
+    status.textContent = method === 'DELETE' ? 'Deleting…' : 'Saving…';
+    dlg.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    try {
+      const r = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || `Something went wrong (${r.status}).`);
+      dlg.close();
+      onDone();
+    } catch (err) {
+      status.textContent = /fetch|network/i.test(err.message) ? 'Couldn’t reach the Kitchen Hub. Try again.' : err.message;
+      dlg.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+    }
+  }
+  dlg.querySelector('form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!f.title.value.trim()) return f.title.focus();
+    const body = { title: f.title.value.trim(), person: f.person.value, date: f.date.value, allDay: f.allDay.checked,
+      start: f.start.value, end: f.end.value, endDate: f.endDate.value };
+    // Only send these when they changed, so Google's own formatting (links, etc.) in them isn't lost.
+    if (!event || f.location.value !== (event.location || '')) body.location = f.location.value;
+    if (!event || f.description.value !== (event.description || '')) body.description = f.description.value;
+    send(event ? 'PUT' : 'POST', event ? `/api/events/${encodeURIComponent(event.gid)}` : '/api/events', body);
+  });
+  // Delete takes two taps, so a brush against the screen can't remove a real event.
+  if (del) del.addEventListener('click', () => {
+    if (del.dataset.armed) return send('DELETE', `/api/events/${encodeURIComponent(event.gid)}`);
+    del.dataset.armed = '1';
+    del.textContent = event.recurring ? 'Delete this day?' : 'Really delete?';
+    setTimeout(() => { delete del.dataset.armed; del.textContent = 'Delete'; }, 4000);
+  });
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  document.body.append(dlg);
+  dlg.showModal();
+  if (!event) f.title.focus();
+  return dlg;
+}

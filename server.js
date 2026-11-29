@@ -37,6 +37,7 @@ if (!fs.existsSync(CONFIG_FILE)) fs.copyFileSync(CONFIG_EXAMPLE, CONFIG_FILE);
 
 const config = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
 const PORT = config.port || 8080;
+const google = require('./google').createGoogle({ config, file: path.join(DATA_DIR, 'google.json'), port: PORT });
 
 // ---------- state (chores, grocery list) ----------
 function loadState() {
@@ -145,42 +146,84 @@ async function refreshCalendars() {
   const holidays = new Map(); // date -> { title, date }
   const noSchool = new Set();
   const errors = [];
-  for (const cal of config.calendars || []) {
-    if (!cal.url || cal.url.includes('PASTE')) continue;
-    try {
-      const url = cal.url.replace(/^webcal:/i, 'https:');
-      const data = await ical.async.fromURL(url);
-      for (const item of Object.values(data)) {
-        if (item.type !== 'VEVENT') continue;
-        const text = (v) => (v && typeof v === 'object' ? v.val : v) || '';
-        if (wanted.has(normTitle(text(item.summary)))) {
-          for (const inst of ical.expandRecurringEvent(item, { from: today, to: yearOut })) {
-            const date = localDate(inst.start);
-            if (!holidays.has(date)) holidays.set(date, { title: text(inst.summary) || text(item.summary), date });
-          }
-        }
-        const instances = ical.expandRecurringEvent(item, { from, to, expandOngoing: true });
-        for (const inst of instances) {
-          const raw = text(inst.summary) || text(item.summary) || '(no title)';
-          const { person, title } = personFromTitle(raw);
-          for (const day of noSchoolDays(inst, cal, raw)) noSchool.add(day);
-          events.push({
-            title,
-            person,
-            calendar: cal.name,
-            color: person ? personColorOf(person) : cal.color,
-            location: text(inst.location || item.location).slice(0, 200),
-            description: cleanDescription(text(inst.description || item.description)),
-            allDay: inst.isFullDay,
-            // All-day events are sent as plain dates so time zones can't shift them a day.
-            start: inst.isFullDay ? localDate(inst.start) : inst.start.toISOString(),
-            end: inst.isFullDay ? localDate(inst.end) : inst.end.toISOString(),
-          });
+  // One event, from either source. `start`/`end` are Dates; `extra` marks events Kitchen Hub can change.
+  function addEvent(cal, raw, allDay, start, end, location, description, extra = {}) {
+    const { person, title } = personFromTitle(raw);
+    for (const day of noSchoolDays({ start, end }, cal, raw)) noSchool.add(day);
+    events.push({
+      title,
+      person,
+      calendar: cal.name,
+      color: person ? personColorOf(person) : cal.color,
+      location: String(location || '').slice(0, 200),
+      description: cleanDescription(String(description || '')),
+      allDay,
+      // All-day events are sent as plain dates so time zones can't shift them a day.
+      start: allDay ? localDate(start) : start.toISOString(),
+      end: allDay ? localDate(end) : end.toISOString(),
+      ...extra,
+    });
+  }
+  async function readIcs(cal) {
+    const url = cal.url.replace(/^webcal:/i, 'https:');
+    const data = await ical.async.fromURL(url);
+    for (const item of Object.values(data)) {
+      if (item.type !== 'VEVENT') continue;
+      const text = (v) => (v && typeof v === 'object' ? v.val : v) || '';
+      if (wanted.has(normTitle(text(item.summary)))) {
+        for (const inst of ical.expandRecurringEvent(item, { from: today, to: yearOut })) {
+          const date = localDate(inst.start);
+          if (!holidays.has(date)) holidays.set(date, { title: text(inst.summary) || text(item.summary), date });
         }
       }
+      for (const inst of ical.expandRecurringEvent(item, { from, to, expandOngoing: true })) {
+        addEvent(cal, text(inst.summary) || text(item.summary) || '(no title)', inst.isFullDay, inst.start, inst.end,
+          text(inst.location || item.location), text(inst.description || item.description));
+      }
+    }
+  }
+  // The calendar connected for adding events is read straight from Google, so changes show up at
+  // once (its iCal link can lag by hours) and each event carries the ID needed to change it.
+  async function readGoogle(cal) {
+    const parse = (t) => (t.date ? new Date(`${t.date}T00:00`) : new Date(t.dateTime));
+    for (const item of await google.listEvents(from, yearOut)) {
+      const raw = item.summary || '(no title)';
+      const start = parse(item.start), end = parse(item.end);
+      if (wanted.has(normTitle(raw)) && start >= today) {
+        const date = localDate(start);
+        if (!holidays.has(date)) holidays.set(date, { title: raw, date });
+      }
+      if (start >= to || end <= from) continue;
+      addEvent(cal, raw, !!item.start.date, start, end, item.location, item.description,
+        { gid: item.id, rawTitle: raw, recurring: !!item.recurringEventId });
+    }
+  }
+  const googleCal = google.connected() ? google.calendarId() : null;
+  // The same calendar's entry in config.calendars, if it has one (its iCal link contains the calendar ID).
+  const icsId = (url) => { const m = String(url).match(/\/calendar\/ical\/([^/]+)\//); return m ? decodeURIComponent(m[1]) : null; };
+  const googleEntry = googleCal && (config.calendars || []).find((c) => c.url && icsId(c.url) === googleCal);
+  for (const cal of config.calendars || []) {
+    if (!cal.url || cal.url.includes('PASTE') || cal === googleEntry) continue;
+    try {
+      await readIcs(cal);
     } catch (err) {
       errors.push(`${cal.name}: ${err.message}`);
       console.error(`Calendar "${cal.name}" failed:`, err.message);
+    }
+  }
+  if (googleCal) {
+    const cal = googleEntry || { name: google.calendarName() || 'Google Calendar', color: google.calendarColor() || '#3F78C9' };
+    try {
+      await readGoogle(cal);
+    } catch (err) {
+      console.error(`Google Calendar "${cal.name}" failed:`, err.message);
+      // Fall back to its iCal link (read-only) if there is one, so the screen still shows its events.
+      try {
+        if (!googleEntry) throw err;
+        await readIcs(googleEntry);
+      } catch (err2) {
+        errors.push(`${cal.name}: ${err2.message}`);
+      }
     }
   }
   events.sort((a, b) => (a.start < b.start ? -1 : 1));
@@ -309,6 +352,7 @@ app.get('/api/state', (req, res) => {
     slideSeconds: config.slideSeconds ?? 8,
     screenOffAt: config.screenOffAt === undefined ? '0:00' : config.screenOffAt, // false = never
     calendar: { ...calendarCache, noSchool: [...new Set([...calendarCache.noSchool, ...configDaysOff()])].sort() },
+    google: google.status(),
     chores: state.chores.map((c) => (c.date ? { ...c, doneOn: doneOn(c) } : c)),
     trash: trashChores(),
     doneToday: state.done[today] || [],
@@ -844,6 +888,107 @@ app.post('/api/calendar/refresh', async (req, res) => {
   await refreshCalendars();
   res.json({ ok: true, errors: calendarCache.errors });
 });
+
+// ---------- adding, changing and deleting events (Google Calendar) ----------
+// Sign-in only works on the kitchen PC itself: Google sends the browser back to 127.0.0.1 afterwards.
+const isLocal = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+app.get('/google', async (req, res) => {
+  const st = google.status();
+  const msg = req.query.msg ? `<p class="g-msg">${esc(req.query.msg)}</p>` : '';
+  let body;
+  if (!google.configured) {
+    body = `<p>Add your Google client ID and secret to <code>config.json</code> (see <b>Adding events</b> in the README), then restart Kitchen Hub.</p>`;
+  } else if (!isLocal(req)) {
+    body = `<p>${st.connected ? `Connected. New events go to <b>${esc(st.calendar)}</b>.` : 'Not connected yet.'}</p>
+      <p class="muted">Open this page on the kitchen PC (Week tab, then <i>Add event</i>) to sign in or change the calendar.</p>`;
+  } else if (!st.connected || st.problem) {
+    body = `${st.problem ? `<p class="g-msg">${esc(st.problem)}</p>` : ''}
+      <p>Sign in with the Google account whose calendar the family uses. Kitchen Hub can then add, change and delete events in one calendar you pick.</p>
+      <p><a class="g-btn" href="/google/connect">Sign in with Google</a></p>`;
+  } else {
+    let picker;
+    try {
+      const cals = await google.calendars();
+      picker = `<form method="post" action="/google/choose" class="g-row">
+        <label for="cal">New events go to</label>
+        <select id="cal" name="id">${cals.map((c) => `<option value="${esc(c.id)}"${c.id === google.calendarId() ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+        <button class="g-btn">Save</button></form>`;
+    } catch (err) {
+      picker = `<p class="g-msg">Couldn’t load your calendars: ${esc(err.message)}</p>`;
+    }
+    body = `<p>Connected. Events in <b>${esc(st.calendar)}</b> can be added, changed and deleted from the kitchen screen and the phone page.</p>
+      ${picker}
+      <form method="post" action="/google/disconnect"><button class="g-ghost">Disconnect Google Calendar</button></form>`;
+  }
+  res.type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Google Calendar · Kitchen Hub</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+    <link rel="stylesheet" href="/style.css"></head>
+    <body class="g-page"><main><h1>Google Calendar</h1>${msg}${body}<p><a href="/">← Back to Kitchen Hub</a></p></main></body></html>`);
+});
+app.get('/google/connect', (req, res) => {
+  if (!isLocal(req) || !google.configured) return res.redirect('/google');
+  res.redirect(google.authUrl());
+});
+app.get('/google/callback', async (req, res) => {
+  if (req.query.error) return res.redirect(`/google?msg=${encodeURIComponent(req.query.error === 'access_denied' ? 'Sign-in was cancelled.' : req.query.error)}`);
+  try {
+    await google.finishSignIn(String(req.query.code || ''), String(req.query.state || ''));
+    refreshCalendars();
+    // Back to the address the kitchen screen uses (the sign-in came back on 127.0.0.1).
+    res.redirect(`http://localhost:${PORT}/google?msg=${encodeURIComponent('Signed in.')}`);
+  } catch (err) {
+    res.redirect(`/google?msg=${encodeURIComponent(err.message)}`);
+  }
+});
+app.post('/google/choose', express.urlencoded({ extended: false }), async (req, res) => {
+  if (!isLocal(req)) return res.redirect('/google');
+  try {
+    const cal = (await google.calendars()).find((c) => c.id === req.body.id);
+    if (cal) { google.choose(cal); await refreshCalendars(); }
+    res.redirect(`/google?msg=${encodeURIComponent(cal ? `New events go to ${cal.name}.` : 'That calendar wasn’t found.')}`);
+  } catch (err) {
+    res.redirect(`/google?msg=${encodeURIComponent(err.message)}`);
+  }
+});
+app.post('/google/disconnect', async (req, res) => {
+  if (!isLocal(req)) return res.redirect('/google');
+  await google.disconnect();
+  await refreshCalendars();
+  res.redirect(`/google?msg=${encodeURIComponent('Disconnected.')}`);
+});
+
+// From the event form: title, person ("Sam" → "Sam: Soccer"), date, allDay, start, end, endDate,
+// and location/description only when they were changed.
+function eventFields(body) {
+  const title = String(body.title || '').trim().slice(0, 200);
+  if (!title) throw Object.assign(new Error('A title is needed.'), { status: 400 });
+  const person = (config.people || []).some((p) => p.name === body.person) ? body.person : '';
+  const f = {
+    summary: person && personFromTitle(title).person !== person ? `${person}: ${title}` : title,
+    date: String(body.date || ''), allDay: !!body.allDay, start: body.start, end: body.end, endDate: body.endDate,
+  };
+  if (body.location !== undefined) f.location = body.location;
+  if (body.description !== undefined) f.description = body.description;
+  return f;
+}
+function eventRoute(fn) {
+  return async (req, res) => {
+    if (!google.connected()) return res.status(409).json({ error: 'Google Calendar isn’t connected. Set it up on the kitchen PC.' });
+    try {
+      await fn(req);
+      await refreshCalendars();
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(err.status && err.status < 500 ? err.status : 502).json({ error: err.message });
+    }
+  };
+}
+app.post('/api/events', eventRoute((req) => google.add(eventFields(req.body))));
+app.put('/api/events/:id', eventRoute((req) => google.change(req.params.id, eventFields(req.body))));
+app.delete('/api/events/:id', eventRoute((req) => google.remove(req.params.id)));
 
 // Refresh calendars on schedule, and retry after a minute if the last try failed
 // (e.g. the PC was briefly offline).

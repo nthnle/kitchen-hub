@@ -545,6 +545,37 @@ body:has(.status-badge:not([hidden])) .decor-corner.left { display: none; }
 .ev-desc { margin: 0.8rem 0 0; white-space: pre-line; line-height: 1.4; max-height: 40vh; overflow: auto; color: var(--ink2); }
 .ev-dialog form { margin-top: 1.3rem; display: flex; align-items: center; gap: 0.6rem; }
 .ev-close { border: 0; border-radius: 12px; padding: 0.6rem 1.4rem; min-height: 2.8rem; background: var(--accent-fill); color: #fff; font-weight: 600; }
+.ev-dialog form button.ghost { min-height: 2.8rem; }
+/* Add or change an event (kitchen screen and phone page) */
+.ev-dialog.ev-edit form { flex-direction: column; align-items: stretch; gap: 0.75rem; margin: 0; }
+.ev-edit h2 { margin: 0; font-size: 1.5rem; color: var(--ink); text-align: left; }
+.ev-edit input:not([type=checkbox]), .ev-edit select, .ev-edit textarea {
+  width: 100%; box-sizing: border-box; padding: 0.65rem 0.8rem; border-radius: 12px; border: 1px solid var(--input-border);
+  background: var(--panel); color: var(--ink); font: inherit; min-height: 2.9rem; min-width: 0;
+}
+.ev-edit textarea { resize: vertical; min-height: 4.2rem; }
+.ev-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.ev-row[hidden] { display: none; }
+.ev-row label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.85em; color: var(--muted); min-width: 0; }
+.ev-edit .check-row { color: var(--ink); }
+.ev-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 0.3rem; }
+.ev-actions .danger { margin-left: auto; }
+.ev-status { margin: 0; min-height: 1.2em; font-size: 0.9em; color: var(--accent); }
+.ev-status:empty { display: none; }
+.ev-settings { align-self: flex-start; color: var(--muted); }
+.add-event { width: 100%; margin-bottom: 1rem; border: 1.5px dashed color-mix(in srgb, var(--muted) 45%, transparent); background: none; color: var(--muted); border-radius: 0.8em; padding: 0.6em 0.8em; text-align: left; }
+.p-add { border: 0; border-radius: 999px; padding: 0.5rem 1rem; min-height: 2.6rem; background: var(--accent-fill); color: #fff; font: inherit; font-weight: 600; font-size: 0.95rem; }
+.p-ev.editable { cursor: pointer; border-radius: 10px; }
+.p-ev.editable:active { background: color-mix(in srgb, var(--muted) 12%, transparent); }
+/* Google Calendar setup page (/google) */
+body.g-page { padding: 2rem 1rem; }
+.g-page main { max-width: 38rem; margin: 0 auto; background: var(--panel); border-radius: var(--radius); padding: 1.6rem 1.8rem; box-shadow: var(--shadow); font-size: 1.1rem; line-height: 1.45; }
+.g-page h1 { margin-top: 0; }
+.g-msg { padding: 0.6rem 0.9rem; border-radius: 10px; background: var(--note); }
+.g-btn { display: inline-block; border: 0; border-radius: 12px; padding: 0.65rem 1.3rem; background: var(--accent-fill); color: #fff; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.g-ghost { border: 1px solid var(--input-border); background: none; border-radius: 12px; padding: 0.55rem 1rem; color: var(--muted); font: inherit; cursor: pointer; }
+.g-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 1rem 0; }
+.g-row select { padding: 0.6rem 0.8rem; border-radius: 12px; border: 1px solid var(--input-border); background: var(--panel); color: var(--ink); font: inherit; min-width: 0; flex: 1; }
 
 /* ---------- photo frame ---------- */
 .frame { position: fixed; inset: 0; background: #000; z-index: 10; cursor: none; }

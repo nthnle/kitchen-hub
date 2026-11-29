@@ -137,9 +137,16 @@ function openEvent(e) {
     el('p', { class: 'muted' }, [e.person, e.calendar].filter(Boolean).join(' · ')),
     e.location ? el('p', { class: 'ev-loc' }, el('b', {}, 'Where: '), e.location) : null,
     e.description ? el('p', { class: 'ev-desc' }, e.description) : null,
-    el('form', { method: 'dialog' }, el('button', { class: 'ev-close' }, 'Close'), el('span', { class: 'muted small' }, ' or press Esc')),
+    el('form', { method: 'dialog' }, el('button', { class: 'ev-close' }, 'Close'),
+      e.gid && canEditEvents() ? el('button', { type: 'button', class: 'ghost', onclick: () => { dlg.close(); openEventEditor({ event: e, onDone: () => load(true) }); } }, 'Change or delete') : null,
+      el('span', { class: 'muted small' }, ' or press Esc')),
   ].filter(Boolean)); // replaceChildren would print a missing item as the word "null"
   dlg.showModal();
+}
+// "+ Add event" on the Week tab. Before Google is connected it opens the setup page instead.
+function addEvent() {
+  if (canEditEvents()) openEventEditor({ onDone: () => load(true) });
+  else location.href = '/google';
 }
 const eventAttrs = (e) => ({ onclick: (ev) => { ev.stopPropagation(); openEvent(e); }, title: 'Show details' });
 
@@ -858,6 +865,7 @@ document.getElementById('grocery-form').addEventListener('submit', (e) => {
   act(() => api.send('POST', '/api/grocery', { text }));
 });
 document.getElementById('grocery-clear').addEventListener('click', () => act(() => api.send('POST', '/api/grocery/clear-done')));
+document.getElementById('add-event').addEventListener('click', addEvent);
 
 // ---------- Watch tab ----------
 function renderServices() {
