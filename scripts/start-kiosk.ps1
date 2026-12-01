@@ -1,6 +1,6 @@
 # Runs at sign-in (via the Startup folder shortcut that setup.ps1 creates).
 # Starts the Kitchen Hub server, restarting it if it ever stops, then opens the display full screen.
-param([switch]$Watchdog)
+param([switch]$Watchdog, [switch]$WifiHeal)
 
 $root = Split-Path $PSScriptRoot -Parent
 $config = Get-Content (Join-Path $root 'config.json') -Raw | ConvertFrom-Json
@@ -19,6 +19,50 @@ if ($Watchdog) {
     }
 }
 
+# Some USB Wi-Fi adapters stall: Windows still shows "connected" but nothing gets through, not even to
+# the router, until someone disconnects and reconnects. Check every 30 seconds and, after about
+# 90 seconds of the router not answering, do that reconnect automatically.
+if ($WifiHeal) {
+    $netLog = Join-Path $root 'data\network.log'
+    function Write-NetLog($msg) { "$(Get-Date -Format s) $msg" | Out-File $netLog -Append -Encoding utf8 }
+    function Get-Wifi {
+        # The first connected Wi-Fi interface from netsh: its name and the saved profile it uses.
+        $cur = @{}
+        foreach ($line in (netsh wlan show interfaces)) {
+            if ($line -match '^\s*Name\s*:\s*(.+?)\s*$') { $cur = @{ Name = $Matches[1] } }
+            elseif ($line -match '^\s*State\s*:\s*(.+?)\s*$') { $cur.State = $Matches[1] }
+            elseif ($line -match '^\s*Profile\s*:\s*(.+?)\s*$') {
+                $cur.Profile = $Matches[1]
+                if ($cur.State -eq 'connected') { return $cur }
+            }
+        }
+    }
+    $fails = 0
+    $lastFix = [datetime]::MinValue
+    while ($true) {
+        Start-Sleep -Seconds 30
+        $wifi = Get-Wifi
+        if (-not $wifi) { $fails = 0; continue }  # Wi-Fi off or not connected: Windows handles that itself
+        $gw = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -InterfaceAlias $wifi.Name -ErrorAction SilentlyContinue |
+            Sort-Object RouteMetric | Select-Object -First 1 -ExpandProperty NextHop
+        # The router is the real test; the internet check covers a router that doesn't answer pings.
+        $ok = ($gw -and (Test-Connection $gw -Count 2 -Quiet)) -or (Test-Connection 1.1.1.1 -Count 2 -Quiet)
+        if ($ok) {
+            if ($fails -ge 3) { Write-NetLog 'connection is back' }
+            $fails = 0; continue
+        }
+        $fails++
+        # Reconnect after 3 failed checks, then at most every 5 minutes if the router itself is down.
+        if ($fails -ge 3 -and ((Get-Date) - $lastFix).TotalMinutes -ge 5) {
+            Write-NetLog "Wi-Fi says connected but the router isn't answering; reconnecting"
+            netsh wlan disconnect interface="$($wifi.Name)" | Out-Null
+            Start-Sleep -Seconds 3
+            netsh wlan connect name="$($wifi.Profile)" interface="$($wifi.Name)" | Out-Null
+            $lastFix = Get-Date
+        }
+    }
+}
+
 # Start the watchdog in its own hidden window unless the server is already up.
 function Test-Hub { try { Invoke-RestMethod "http://localhost:$port/api/version" -TimeoutSec 2 | Out-Null; $true } catch { $false } }
 # A busy server (e.g. receiving a big video) can miss the 2-second check, so also look for a watchdog
@@ -27,6 +71,10 @@ function Test-Watchdog { [bool](Get-CimInstance Win32_Process -Filter "Name='pow
 if (-not (Test-Hub) -and -not (Test-Watchdog)) {
     Start-Process powershell -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Watchdog')
     for ($i = 0; $i -lt 60 -and -not (Test-Hub); $i++) { Start-Sleep -Seconds 1 }
+}
+# And the Wi-Fi checker, once.
+if (-not (Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -match 'start-kiosk\.ps1.*-WifiHeal' })) {
+    Start-Process powershell -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-WifiHeal')
 }
 
 # --app gives a window with no address bar; --start-fullscreen fills the screen.

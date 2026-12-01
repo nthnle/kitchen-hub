@@ -218,6 +218,7 @@ Under *More*:
 ## Troubleshooting
 
 - **Phone page won't load:** the phone must be on the same Wi-Fi (or on Tailscale). If the `.local` address doesn't work, use the PC's IP address (run `ipconfig` on the PC).
+- **Wi-Fi says connected but there's no internet:** some USB Wi-Fi adapters stall this way. Kitchen Hub checks every 30 seconds and disconnects and reconnects the Wi-Fi after about 90 seconds without an answer from the router. Each reconnect is noted in `data\network.log`. If that happens often, use an Ethernet cable.
 - **Not full screen:** press any key. Re-running `setup.ps1` as administrator turns off Edge's "startup boost", the usual cause.
 - **A note in the bottom-left corner:** the calendar, weather or server stopped updating. It clears itself once things recover.
 - **"Couldn't update the calendar":** the calendar link in `config.json` is wrong or was reset. Copy it again.
@@ -225,7 +226,7 @@ Under *More*:
 - **Slideshow flickers on an older PC:** update the graphics driver. Photos are already shrunk to screen size before they're shown.
 - **Slideshow videos stutter:** check that `npm install` has run since you updated; the slideshow plays a light copy of each video, made with ffmpeg. Copies are kept in `data\slideshow`.
 - **A video never shows in the slideshow:** the PC couldn't convert or play it, so it's skipped (`data\server-error.log` says why). An iPhone can still play it on the phone page.
-- **"Google sign-in expired":** sign in again (Week tab → *+ Add event*). If it happens every week, the Google Cloud app is still in *Testing*; publish it (step 4 of [Adding events](#adding-events-google-calendar)).
+- **"Google sign-in expired":** sign in again (Week tab → *+ Add event*). If it happens every week, the Google Cloud app is still in *Testing*; publish it (step 5 of [Adding events](#adding-events-google-calendar)).
 - **Google says "redirect_uri_mismatch" or "invalid client":** the client in `config.json` must be the **Desktop app** type, and the ID and secret must be copied exactly.
 
 ## Privacy
