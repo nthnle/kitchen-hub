@@ -122,7 +122,7 @@ document.querySelectorAll('.p-tabs a').forEach((a) => a.addEventListener('click'
 }));
 route();
 
-// ---------- weather (straight from Open-Meteo, like the kitchen screen) ----------
+// ---------- weather (from the server, like the kitchen screen) ----------
 let wx = store.get('kh-wx');
 let lastWxTry = 0;
 async function loadWeather() {
@@ -130,16 +130,13 @@ async function loadWeather() {
   if (!w) return;
   lastWxTry = Date.now();
   try {
-    const q = new URLSearchParams({ latitude: w.latitude, longitude: w.longitude, current: 'temperature_2m,weather_code',
-      daily: 'temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max',
-      temperature_unit: w.units || 'fahrenheit', timezone: 'auto', forecast_days: 14 });
-    const r = await fetch(`https://api.open-meteo.com/v1/forecast?${q}`).then((res) => res.json());
+    const r = await api.get('/api/weather');
     const days = {};
     r.daily.time.forEach((t, i) => {
       days[t] = { code: r.daily.weather_code[i], hi: Math.round(r.daily.temperature_2m_max[i]),
         lo: Math.round(r.daily.temperature_2m_min[i]), rain: r.daily.precipitation_probability_max[i] ?? 0 };
     });
-    wx = { temp: Math.round(r.current.temperature_2m), code: r.current.weather_code, days, at: Date.now() };
+    wx = { temp: Math.round(r.current.temperature_2m), code: r.current.weather_code, days, at: r.at };
     store.set('kh-wx', wx);
     render();
   } catch { /* keep the last forecast */ }

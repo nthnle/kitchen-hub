@@ -38,6 +38,7 @@ if (!fs.existsSync(CONFIG_FILE)) fs.copyFileSync(CONFIG_EXAMPLE, CONFIG_FILE);
 const config = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
 const PORT = config.port || 8080;
 const google = require('./google').createGoogle({ config, file: path.join(DATA_DIR, 'google.json'), port: PORT });
+const weather = require('./weather').createWeather({ config, file: path.join(DATA_DIR, 'weather.json') });
 
 // ---------- state (chores, grocery list) ----------
 function loadState() {
@@ -381,6 +382,11 @@ app.get('/api/state', (req, res) => {
   });
 });
 app.get('/api/version', (req, res) => res.json({ version }));
+app.get('/api/weather', (req, res) => {
+  const f = weather.forClients();
+  if (!f) return res.status(503).json({ error: weather.error() || 'no forecast yet' });
+  res.json(f);
+});
 
 // Only the kitchen screen itself (on this PC) may switch the monitor.
 app.post('/api/display/:state', (req, res) => {
@@ -1001,6 +1007,7 @@ async function calendarLoop() {
 }
 calendarLoop();
 
+weather.loop();
 refreshAlerts();
 setInterval(refreshAlerts, 5 * 60 * 1000);
 prune();

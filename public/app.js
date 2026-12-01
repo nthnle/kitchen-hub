@@ -915,32 +915,29 @@ async function loadAirQuality(w) {
   } catch { return null; } // air quality is a nice-to-have; skip it if unavailable
 }
 
-let weatherOk = false;
+// The forecast comes from the server (weather.js), which falls back to the National Weather Service
+// when Open-Meteo is down and keeps the last forecast through restarts.
+let weatherOk = false, aqi = null, lastAqiTry = 0;
 async function loadWeather() {
   const w = S && S.weather;
   if (!w) return;
   try {
-    const q = new URLSearchParams({ latitude: w.latitude, longitude: w.longitude, current: 'temperature_2m,weather_code',
-      hourly: 'precipitation_probability,temperature_2m',
-      daily: 'temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,sunrise,sunset,uv_index_max',
-      temperature_unit: w.units || 'fahrenheit', timezone: 'auto', forecast_days: 7 });
-    const [r, aqi] = await Promise.all([
-      fetch(`https://api.open-meteo.com/v1/forecast?${q}`).then((res) => res.json()),
-      loadAirQuality(w),
-    ]);
+    if (Date.now() - lastAqiTry >= 30 * 60e3) { lastAqiTry = Date.now(); aqi = await loadAirQuality(w); }
+    const r = await api.get('/api/weather');
     const d = r.daily;
     forecast = {};
     d.time.forEach((t, i) => {
       forecast[t] = { code: d.weather_code[i], hi: Math.round(d.temperature_2m_max[i]), lo: Math.round(d.temperature_2m_min[i]),
         rain: d.precipitation_probability_max[i] ?? 0 };
     });
-    wx = { cur: r.current, daily: d, hourly: r.hourly, aqi, units: w.units || 'fahrenheit' };
+    wx = { cur: r.current, daily: d, hourly: r.hourly, aqi, units: r.units || w.units || 'fahrenheit' };
     applyTheme();
     renderHeaderWeather();
     renderCalendar();
     renderHome();
-    weatherOk = true;
-    lastWeatherOk = Date.now();
+    // A forecast saved before an outage still shows, with "Weather last updated …" in the corner.
+    weatherOk = Date.now() - r.at < 75 * 60e3;
+    lastWeatherOk = r.at;
   } catch {
     weatherOk = false; // offline: keep the last reading and try again soon
   }
@@ -1370,8 +1367,8 @@ setInterval(tickClock, 10000);
 const VIEW = new URLSearchParams(location.search).get("view");
 load(true).then(() => { if (VIEW && document.getElementById(`view-${VIEW}`)) showView(VIEW); tickClock(); }).then(loadWeather);
 setInterval(() => load(false), 5000);
-// Every 30 minutes, or every 2 minutes while the last attempt failed.
+// Ask the server every 10 minutes, or every 2 while its forecast is old.
 let lastWeatherTry = Date.now();
 setInterval(() => {
-  if (Date.now() - lastWeatherTry >= (weatherOk ? 30 : 2) * 60000) { lastWeatherTry = Date.now(); loadWeather(); }
+  if (Date.now() - lastWeatherTry >= (weatherOk ? 10 : 2) * 60000) { lastWeatherTry = Date.now(); loadWeather(); }
 }, 30000);

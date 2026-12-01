@@ -221,6 +221,7 @@ Under *More*:
 - **Wi-Fi says connected but there's no internet:** some USB Wi-Fi adapters stall this way. Kitchen Hub checks every 30 seconds and disconnects and reconnects the Wi-Fi after about 90 seconds without an answer from the router. Each reconnect is noted in `data\network.log`. If that happens often, use an Ethernet cable.
 - **Not full screen:** press any key. Re-running `setup.ps1` as administrator turns off Edge's "startup boost", the usual cause.
 - **A note in the bottom-left corner:** the calendar, weather or server stopped updating. It clears itself once things recover.
+- **Weather not loading:** the screens get it from the server, which uses Open-Meteo and switches to the National Weather Service when Open-Meteo is down (US only; that forecast has no UV index). Until one answers, the last forecast stays up with "Weather last updated …" in the corner. `data\server-error.log` says what each service answered.
 - **"Couldn't update the calendar":** the calendar link in `config.json` is wrong or was reset. Copy it again.
 - **"Can't reach the Kitchen Hub server":** check `data\server-error.log`. The server restarts itself within a few seconds if it stops.
 - **Slideshow flickers on an older PC:** update the graphics driver. Photos are already shrunk to screen size before they're shown.
@@ -234,7 +235,7 @@ Under *More*:
 Kitchen Hub has no accounts and no cloud service of its own. Your notes, chores, groceries and photos are stored in the `data` folder on the kitchen PC and never leave your home network (or your private Tailscale network, if you [use it away from home](#using-it-away-from-home)). To get its information, the PC contacts:
 
 - your calendar providers (the links in `config.json`), and Google's Calendar API if you [connected it](#adding-events-google-calendar),
-- [Open-Meteo](https://open-meteo.com) for weather and air quality, and the [National Weather Service](https://www.weather.gov) for alerts (both only receive your configured location),
+- [Open-Meteo](https://open-meteo.com) for weather and air quality, and the [National Weather Service](https://www.weather.gov) for alerts and as the backup forecast (both only receive your configured location),
 - Google Fonts for the typefaces.
 
 Back up the `data` folder to keep your lists, photos and videos.
@@ -253,6 +254,7 @@ npm start                            # http://localhost:8080 and /phone
 | --- | --- |
 | `server.js` | Express server: state (`data/state.json`), calendar fetching and parsing, weather alerts, photo uploads, and the JSON API. |
 | `google.js` | Google Calendar: sign-in (OAuth with PKCE, desktop-app client), token refresh, reading the connected calendar, and adding, changing and deleting its events. |
+| `weather.js` | The forecast: from Open-Meteo, or from the National Weather Service when Open-Meteo is down, saved to `data/weather.json` so it survives restarts. |
 | `public/index.html`, `public/app.js` | The kitchen screen: time-of-day Home screens, tabs, slideshow, keyboard handling. |
 | `public/phone.html`, `public/phone.js` | The phone page: Today, Calendar, Chores and Groceries tabs, the editors under More, and the offline copy and sync queue. |
 | `public/sw.js` | Lets the phone page open with no signal (over HTTPS). |
