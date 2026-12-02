@@ -1103,9 +1103,31 @@ function buildSlide(layout) {
     // strips it draws the zoom in, which showed as a flickering black line; now the gap shows the photo.
     return el('div', { class: 'cell', style: fit ? null : `background-image:url("${p.src}")` },
       fit ? el('div', { class: 'blur', style: `background-image:url("${p.src}")` }) : null,
-      el('img', { src: p.src, alt: '', class: `kb kb${Math.floor(Math.random() * 4)}${fit ? ' fit' : ''}` }),
+      el('img', { src: p.src, alt: '', class: `kb kb${Math.floor(Math.random() * 4)}${fit ? ' fit' : ''}`, 'data-name': fit ? null : p.name, 'data-ratio': p.ratio }),
       photoDateTag(p.name));
   }));
+}
+// A cropped photo is normally cut evenly from both sides. When the server found faces in it,
+// cut it so they sit in the middle of the spot instead (as far as the photo allows), and zoom toward them.
+function aimAtFaces(slide) {
+  for (const img of slide.querySelectorAll('img[data-name]')) {
+    const box = S.photoFaces && S.photoFaces[img.dataset.name];
+    if (!box) continue;
+    const { width: cw, height: ch } = img.parentNode.getBoundingClientRect();
+    if (!cw || !ch) continue;
+    const ratio = Number(img.dataset.ratio);
+    // How much of the photo's width and height fits in the spot when it fills it.
+    const seenW = Math.min(1, cw / ch / ratio), seenH = Math.min(1, (ch / cw) * ratio);
+    const aim = (center, seen) => (seen >= 1 ? 0.5 : Math.min(1, Math.max(0, (center - seen / 2) / (1 - seen))));
+    const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+    const px = aim(cx, seenW), py = aim(cy, seenH);
+    const pos = `${(px * 100).toFixed(1)}% ${(py * 100).toFixed(1)}%`;
+    img.style.objectPosition = pos;
+    img.parentNode.style.backgroundPosition = pos; // the still copy behind it lines up too
+    // Where the faces end up in the spot, as the point to zoom toward.
+    const at = (center, seen, p) => (seen >= 1 ? center : (center - p * (1 - seen)) / seen);
+    img.style.transformOrigin = `${(at(cx, seenW, px) * 100).toFixed(1)}% ${(at(cy, seenH, py) * 100).toFixed(1)}%`;
+  }
 }
 
 async function showNext(run) {
@@ -1149,6 +1171,7 @@ async function showSlide(layout, run) {
   const box = document.querySelector('#frame .slides');
   const old = [...box.children];
   box.append(slide);
+  aimAtFaces(slide);
   requestAnimationFrame(() => requestAnimationFrame(() => slide.classList.add('on')));
   setTimeout(() => old.forEach(discardSlide), 1600);
   if (video) playSlideVideo(video, run);

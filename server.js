@@ -372,6 +372,8 @@ app.get('/api/state', (req, res) => {
     videos: listVideos(),
     // When each was taken, for the date shown on slideshow photos (only the ones that say).
     photoDates: Object.fromEntries(Object.entries(photoDates).filter(([, d]) => d)),
+    // Where the faces are, so the slideshow crops around them (only photos with faces).
+    photoFaces: Object.fromEntries(Object.entries(photoFaces).filter(([, f]) => f)),
     // Videos still without a thumbnail; the kitchen screen makes them (see makeStills in app.js).
     // (With ffmpeg the server makes them itself, so only videos it couldn't convert are left to the screen.)
     needStill: sharp ? listVideos().filter((n) => !fs.existsSync(thumbPath(n)) && (!ffmpeg || convertFailed.has(n))) : [],
@@ -809,6 +811,80 @@ async function syncPhotoDates() {
   } finally { datingPhotos = false; }
 }
 
+// Where the faces are in each photo, so the slideshow keeps them in view when it crops: the box around
+// the main faces as fractions of the photo ({x, y, w, h}), or null when there are none. Found once per
+// photo by the face detector built into Windows (scripts/faces.ps1); faces much smaller than the biggest
+// one are people in the background and don't count.
+const PHOTO_FACES = path.join(DATA_DIR, 'photo-faces.json');
+let photoFaces = {};
+try { photoFaces = JSON.parse(fs.readFileSync(PHOTO_FACES, 'utf8')); } catch { /* rebuilt below */ }
+let facesUnavailable = process.platform !== 'win32';
+function findFaces(files) {
+  const list = path.join(UPLOAD_TMP, 'faces.txt');
+  fs.writeFileSync(list, files.join('\n'));
+  return new Promise((resolve, reject) => {
+    execFile('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(ROOT, 'scripts', 'faces.ps1'), '-List', list],
+      { windowsHide: true, timeout: 5 * 60e3, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
+        fs.rm(list, { force: true }, () => {});
+        const rows = stdout.split(/\r?\n/).filter((l) => l.startsWith('{')).map((l) => JSON.parse(l));
+        if (err && !rows.length) reject(new Error((stderr || err.message).trim().split(/\r?\n/)[0]));
+        else resolve(rows);
+      });
+  });
+}
+function faceBox({ w, h, faces }) {
+  if (!faces || !faces.length) return null;
+  const biggest = Math.max(...faces.map((f) => f[2]));
+  const main = faces.filter((f) => f[2] >= biggest * 0.4);
+  const x1 = Math.min(...main.map((f) => f[0])), y1 = Math.min(...main.map((f) => f[1]));
+  const x2 = Math.max(...main.map((f) => f[0] + f[2])), y2 = Math.max(...main.map((f) => f[1] + f[3]));
+  const r = (v) => Math.round(v * 1000) / 1000;
+  return { x: r(x1 / w), y: r(y1 / h), w: r((x2 - x1) / w), h: r((y2 - y1) / h) };
+}
+let facingPhotos = false;
+async function syncPhotoFaces() {
+  if (facingPhotos || facesUnavailable || !sharp) return;
+  facingPhotos = true;
+  try {
+    const names = new Set(listPhotos());
+    let changed = false;
+    for (const name of Object.keys(photoFaces)) if (!names.has(name)) { delete photoFaces[name]; changed = true; }
+    const todo = [...names].filter((n) => !(n in photoFaces));
+    fs.mkdirSync(UPLOAD_TMP, { recursive: true });
+    for (let i = 0; i < todo.length; i += 20) {
+      // Upright (phones store the turn separately) and small: the detector is quick at this size.
+      const batch = [];
+      for (const [j, name] of todo.slice(i, i + 20).entries()) {
+        const file = path.join(UPLOAD_TMP, `face-${j}.jpg`);
+        try {
+          await sharp(path.join(PHOTO_DIR, name), { failOn: 'none' }).rotate().resize(1024, 1024, { fit: 'inside' }).jpeg({ quality: 85 }).toFile(file);
+          batch.push({ name, file });
+        } catch { photoFaces[name] = null; changed = true; }
+      }
+      if (!batch.length) continue;
+      try {
+        const rows = await findFaces(batch.map((b) => b.file));
+        for (const b of batch) {
+          const row = rows.find((r) => r.file && path.resolve(r.file) === path.resolve(b.file));
+          if (row && !row.error) { photoFaces[b.name] = faceBox(row); changed = true; }
+        }
+      } catch (err) {
+        console.error('Face detection unavailable:', err.message);
+        facesUnavailable = true;
+        break;
+      } finally {
+        for (const b of batch) fs.rm(b.file, { force: true }, () => {});
+      }
+    }
+    if (changed) {
+      const tmp = PHOTO_FACES + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(photoFaces));
+      fs.renameSync(tmp, PHOTO_FACES);
+      version++;
+    }
+  } finally { facingPhotos = false; }
+}
+
 // A fingerprint of every file's contents, so the same photo or video isn't added twice.
 // Read in pieces, so a big video isn't loaded into memory all at once.
 const PHOTO_INDEX = path.join(DATA_DIR, 'photo-index.json');
@@ -869,7 +945,7 @@ app.post('/api/photos', receiveUpload, async (req, res) => {
     savePhotoIndex();
     version++;
     res.json({ ok: true, added, skipped });
-    syncPhotoDates().then(convertNext);
+    syncPhotoDates().then(() => { convertNext(); syncPhotoFaces(); });
   } finally {
     for (const p of Object.values(posters)) fs.rmSync(p.path, { force: true });
   }
@@ -1018,7 +1094,7 @@ const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`  Display:  http://localhost:${PORT}`);
   console.log(`  Phone:    http://${lanAddress()}:${PORT}/phone`);
   // Videos added before this existed, or cut off by a restart; dates for photos added before dates were kept.
-  syncPhotoDates().then(convertNext);
+  syncPhotoDates().then(() => { convertNext(); syncPhotoFaces(); });
 });
 // Node gives up on a request after 5 minutes; uploading a few big videos over Wi-Fi can take longer.
 server.requestTimeout = 60 * 60 * 1000;
