@@ -1,30 +1,30 @@
 # Kitchen Hub
 
-A family calendar, chore chart, grocery list, notes board and photo frame for a screen in your kitchen — plus one-click buttons for your streaming services. It runs on any Windows PC, everyone edits it from their phone, and everything stays on your home network.
+A family calendar, chore chart, shopping list, notes board and photo frame for a screen in your kitchen — plus one-click buttons for your streaming services. It runs on any Windows PC, everyone edits it from their phone, and everything stays on your home network.
 
-![Kitchen Hub during the day: today's timeline, a leave-by countdown, chores, the grocery list and the week ahead, dressed for Thanksgiving](docs/screenshots/day.png)
+![Kitchen Hub during the day: today's timeline, a leave-by countdown, chores, the shopping list and the week ahead, dressed for Thanksgiving](docs/screenshots/day.png)
 
 ## What it does
 
-- **Changes with the time of day.** Mornings show a big clock, weather tips ("Cool start — bring a jacket") and a countdown to when you need to leave. Daytime shows today as a timeline, with what's left on the grocery list. Evenings show chores left before bed, tomorrow's plan and the grocery list. Late at night it dims to a quiet clock, and after midnight it turns the monitor off.
+- **Changes with the time of day.** Mornings show a big clock, weather tips ("Cool start — bring a jacket") and a countdown to when you need to leave. Daytime shows today as a timeline, with what's left on the shopping list. Evenings show chores left before bed, tomorrow's plan and the shopping list. Late at night it dims to a quiet clock, and after midnight it turns the monitor off.
 - **Calendar.** Reads your Google or iCloud calendars (and US holidays). Click an event for its time, place and notes. Events titled `Sam: Soccer` show in Sam's color. With Google Calendar connected, add, change and delete events from the kitchen screen or your phone.
 - **Chores.** Daily, weekly or one-time chores per person, with progress rings and weekly stars. A one-time chore nobody finished carries over to the next day, marked "from Sat", until someone checks it off.
 - **Trash night.** Set your pickup days and "Put out the trash" shows up as a chore the evening before.
-- **Groceries.** A shared list with one-click "Add again" buttons for things you buy often. One-offs drop off a month after they were last added; the ✕ beside a button forgets it right away.
+- **Shopping list.** A shared list with one-click "Add again" buttons for things you buy often. One-offs drop off a month after they were last added; the ✕ beside a button forgets it right away.
 - **Notes.** Post a note from your phone, or with *+ Add a note* on the kitchen screen ("Dentist forms are on the counter"); it shows on the kitchen screen for a day, three days or a week.
 - **Countdowns.** "Thanksgiving in 3 days", birthdays that repeat every year. Big holidays (Thanksgiving, Christmas, Halloween…) count down automatically from your holiday calendar.
 - **Weather.** Current conditions, a 7-day forecast, rain timing, air quality, UV, sunrise and sunset — and National Weather Service alerts (US) as a banner that stays on screen.
 - **Photo frame.** Upload photos and videos from your phone; when nobody's using the screen it shows them as a slideshow, pairing portrait photos side by side, each with the date it was taken (when the photo has one). When a photo has to be cropped to fill its spot, the crop keeps people's faces in the middle, using the face detection built into Windows. Use ← and → to go back and forward. Videos play full screen from start to finish, muted unless you turn sound on. The PC makes a light 1080p, 30 fps copy of each video for the slideshow (phones often record at 60 or 120 fps, which older PCs can't play smoothly), so a new video joins the slideshow a minute or so after it's uploaded.
-- **On your phone, anywhere.** The phone page has the same Today, Calendar, Chores and Groceries as the kitchen screen, with the editors under *More*. It keeps the last copy on the phone, so the grocery list still works in a store with no signal and syncs what you check off once you’re back online.
+- **On your phone, anywhere.** The phone page has the same Today, Calendar, Chores and Shopping as the kitchen screen, with the editors under *More*. It keeps the last copy on the phone, so the shopping list still works in a store with no signal and syncs what you check off once you’re back online.
 - **Watch.** Big buttons that open Netflix, YouTube, Disney+ and others in Edge.
 - **Easy on the eyes.** Warm, dark colors from sunset to sunrise.
 - **Dressed for the holidays.** In the week before New Year's, Lunar New Year (Tết), Valentine's Day, Easter, the 4th of July, Halloween, Thanksgiving and all of December, Home gets a full garland (pumpkins, bats and candy corn; lights, ornaments and stars…), a little pile in each bottom corner (a turkey with pumpkins, presents, fireworks, lanterns…), headings and clock in the holiday's color, a few leaves, snowflakes or hearts drifting down behind the cards, and a greeting on the day. The other tabs get the garland and the holiday colors too. On New Year's Eve the night screen counts down to midnight. The rest of the year, a thinner garland follows the seasons: blossoms, suns and lemons, acorns, snowflakes.
 
 | Morning | Evening (after sunset) |
 | --- | --- |
-| ![Morning: big clock, weather tips, an "Out the door in 28 min" countdown and the chores left, including one carried over from Saturday](docs/screenshots/morning.png) | ![Evening: chores before bed, tomorrow's plan and the grocery list in warm dark colors](docs/screenshots/evening.png) |
+| ![Morning: big clock, weather tips, an "Out the door in 28 min" countdown and the chores left, including one carried over from Saturday](docs/screenshots/morning.png) | ![Evening: chores before bed, tomorrow's plan and the shopping list in warm dark colors](docs/screenshots/evening.png) |
 | **Late night** | **Phone page** |
-| ![Late night: a dim clock with tomorrow's first plans and a dimmed photo](docs/screenshots/night.png) | <img src="docs/screenshots/phone.png" alt="The phone page’s Today tab: weather, the kitchen note, today’s events, a chore ring for each person and the grocery list" width="260"> |
+| ![Late night: a dim clock with tomorrow's first plans and a dimmed photo](docs/screenshots/night.png) | <img src="docs/screenshots/phone.png" alt="The phone page’s Today tab: weather, the kitchen note, today’s events, a chore ring for each person and the shopping list" width="260"> |
 
 ## What you need
 
@@ -81,6 +81,8 @@ Windows normally treats Tailscale as a private network, so the firewall rule fro
 
 Settings live in `config.json` in the Kitchen Hub folder ([`config.example.json`](config.example.json) shows every option). Restart the PC, or the server, after changing it.
 
+The everyday options — Vietnamese, °F or °C, the slideshow, when the screen turns off, how early countdowns show and the decorations — can also be changed from a phone under **More → Settings**, with no restart. Those choices are saved in `data/settings.json` and take the place of the same options in `config.json`. Anyone on your home network can change them, like everything else in Kitchen Hub.
+
 | Setting | What it does |
 | --- | --- |
 | `people` | Family members and their colors, used for chores, notes and event colors. |
@@ -90,6 +92,7 @@ Settings live in `config.json` in the Kitchen Hub folder ([`config.example.json`
 | `photoFrameAfterMinutes` | After this many idle minutes the screen returns to Home, and during the day starts the slideshow. `0` turns the slideshow off. |
 | `slideSeconds` | How long each slideshow photo stays up (default 8; collages get 3 more). Videos always play to the end. |
 | `videoSound` | `true` plays slideshow videos with sound. Off by default. |
+| `vietnamese` | `true` shows Vietnamese under the English (headings, tabs, greetings) and beside common shopping list items ("Milk" · Sữa), so kids see both languages. Southern words where the regions differ. Off by default. |
 | `google` | `clientId` and `clientSecret` for adding events to Google Calendar. See [Adding events](#adding-events-google-calendar). |
 | `screenOffAt` | When the monitor turns off for the night once nobody's using it (default `"0:00"`, midnight; `false` keeps it on). Any key or touch wakes it, and it turns back on when morning starts. |
 | `showCountdownsWithinDays` | Show a countdown on the kitchen screen once it's this many days away (default 60). The phone page always lists them all. |
@@ -165,9 +168,9 @@ Good to know:
 
 | Time | Home shows |
 | --- | --- |
-| **Morning** (6–10 AM; 8–10 on weekends) | Big clock, weather tips, the leave-by countdown, today's plan, notes, chores and what's on the grocery list. |
-| **Day** (10 AM–5 PM) | Today as a timeline with a "now" line, the chores still left, notes, what's on the grocery list, countdowns and the week ahead. The slideshow starts here when the screen is left alone. |
-| **Evening** (5–10 PM) | Chores left before bed, tomorrow's plan and weather, and the grocery list. |
+| **Morning** (6–10 AM; 8–10 on weekends) | Big clock, weather tips, the leave-by countdown, today's plan, notes, chores and what's on the shopping list. |
+| **Day** (10 AM–5 PM) | Today as a timeline with a "now" line, the chores still left, notes, what's on the shopping list, countdowns and the week ahead. The slideshow starts here when the screen is left alone. |
+| **Evening** (5–10 PM) | Chores left before bed, tomorrow's plan and weather, and the shopping list. |
 | **Late night** (10 PM until morning) | A dim clock with tomorrow's first plans. After `screenOffAt` the monitor turns off. |
 
 On quiet days (two or fewer events left on the calendar), mornings and daytime put a chore board in the big space instead: a column per person with every chore for today, checked off with a click. Today's few events move to a short list on the side.
@@ -178,10 +181,10 @@ From sunset to sunrise every tab uses warm, dark colors. When the screen is left
 
 | Key | Does |
 | --- | --- |
-| `1`–`6` | Home, Week, Chores, Groceries, Watch, Photos (also from any empty text box) |
-| `H` or `Esc` | Back to Home (on Groceries, `Esc`: letters type there) |
-| `G` | Jump to the grocery box |
-| Any letter (on Groceries) | Start typing a new item |
+| `1`–`6` | Home, Week, Chores, Shopping, Watch, Photos (also from any empty text box) |
+| `H` or `Esc` | Back to Home (on Shopping, `Esc`: letters type there) |
+| `G` | Jump to the shopping list box |
+| Any letter (on Shopping) | Start typing a new item |
 | `N` | Post a new note (on Chores: start a new chore) |
 | `Ctrl+Z` | Undo the last check-off or removed note |
 | `←` `→` | Back and forward through the slideshow |
@@ -193,25 +196,25 @@ The pointer hides itself when the touchpad isn't in use.
 
 Tabs along the bottom, like an app:
 
-- **Today:** the weather, notes on the kitchen screen, today’s events (what’s on now is marked), a chore ring for each person and what’s on the grocery list. Weather alerts show here too.
+- **Today:** the weather, notes on the kitchen screen, today’s events (what’s on now is marked), a chore ring for each person and what’s on the shopping list. Weather alerts show here too.
 - **Calendar:** the next 7 days as a list, each with its forecast; *Show the next week* for more. With Google Calendar [connected](#adding-events-google-calendar), *+ Add event*, and tap an event to change or delete it.
 - **Chores:** today’s chores, what’s left first. Tap a name to see only theirs, tap a chore to check it off. Shows this week’s stars.
-- **Groceries:** add, check off, remove with ✕, *Add again* buttons. Works with no signal (see below).
+- **Shopping:** add, check off, remove with ✕, *Add again* buttons. Works with no signal (see below).
 - **More:** everything you set up once, below.
 
 Under *More*:
 
 - **Notes** for the kitchen, from someone, kept for 1 day, 3 days or a week.
 - **Leave-by times**, e.g. "School drop-off, 7:40, weekdays". Mornings count down to the next one; the rest of the day it appears an hour before. Tick *Skip on days with no school* (ticked for you when the name says "school") and it stays quiet on big holidays like Thanksgiving and Christmas, plus any days off on your [school calendar](#school-calendar).
-- **Groceries**, **chores** (who, and which days — none means every day; or *just today*, *just tomorrow* or a date for a one-off, which carries over until it's done; the day before, it shows grayed out under today's chores so you can see it's there), **countdowns** (tick "repeats every year" for birthdays) and **photos and videos** (up to 500 MB each; duplicates are skipped automatically).
+- **Shopping list items**, **chores** (who, and which days — none means every day; or *just today*, *just tomorrow* or a date for a one-off, which carries over until it's done; the day before, it shows grayed out under today's chores so you can see it's there), **countdowns** (tick "repeats every year" for birthdays), **photos and videos** (up to 500 MB each; duplicates are skipped automatically) and **settings** (see [Configuration](#configuration)).
 - Tap any note, chore, countdown or leave-by time to change it.
 
-**With no signal** (in a store, say), the page shows the last copy it saved, with a banner saying so. Grocery changes are marked *waiting to sync* and go through on their own once the phone reaches the kitchen PC again; other changes need a connection. If the page is already open, or was opened recently, that’s all automatic. To open it from scratch with no signal at all, the page has to come over HTTPS, which [Tailscale can do](#opening-it-with-no-signal).
+**With no signal** (in a store, say), the page shows the last copy it saved, with a banner saying so. Shopping list changes are marked *waiting to sync* and go through on their own once the phone reaches the kitchen PC again; other changes need a connection. If the page is already open, or was opened recently, that’s all automatic. To open it from scratch with no signal at all, the page has to come over HTTPS, which [Tailscale can do](#opening-it-with-no-signal).
 
 ### On the kitchen screen
 
-- Check off chores and groceries with a click or tap, or remove a grocery item with its ✕; a few seconds of **Undo** appear in case of a slip.
-- Add groceries and chores directly if the screen has a keyboard.
+- Check off chores and shopping list items with a click or tap, or remove a shopping list item with its ✕; a few seconds of **Undo** appear in case of a slip.
+- Add shopping list items and chores directly if the screen has a keyboard.
 - **Week** tab: *+ Add event*, and *Change or delete* on an event's details (with Google Calendar [connected](#adding-events-google-calendar)).
 - **Watch** opens the service in a normal Edge window; close it (✕ or Alt+F4) to come back.
 
@@ -232,7 +235,7 @@ Under *More*:
 
 ## Privacy
 
-Kitchen Hub has no accounts and no cloud service of its own. Your notes, chores, groceries and photos are stored in the `data` folder on the kitchen PC and never leave your home network (or your private Tailscale network, if you [use it away from home](#using-it-away-from-home)). To get its information, the PC contacts:
+Kitchen Hub has no accounts and no cloud service of its own. Your notes, chores, shopping list and photos are stored in the `data` folder on the kitchen PC and never leave your home network (or your private Tailscale network, if you [use it away from home](#using-it-away-from-home)). To get its information, the PC contacts:
 
 - your calendar providers (the links in `config.json`), and Google's Calendar API if you [connected it](#adding-events-google-calendar),
 - [Open-Meteo](https://open-meteo.com) for weather and air quality, and the [National Weather Service](https://www.weather.gov) for alerts and as the backup forecast (both only receive your configured location),
@@ -256,7 +259,7 @@ npm start                            # http://localhost:8080 and /phone
 | `google.js` | Google Calendar: sign-in (OAuth with PKCE, desktop-app client), token refresh, reading the connected calendar, and adding, changing and deleting its events. |
 | `weather.js` | The forecast: from Open-Meteo, or from the National Weather Service when Open-Meteo is down, saved to `data/weather.json` so it survives restarts. |
 | `public/index.html`, `public/app.js` | The kitchen screen: time-of-day Home screens, tabs, slideshow, keyboard handling. |
-| `public/phone.html`, `public/phone.js` | The phone page: Today, Calendar, Chores and Groceries tabs, the editors under More, and the offline copy and sync queue. |
+| `public/phone.html`, `public/phone.js` | The phone page: Today, Calendar, Chores and Shopping tabs, the editors under More, and the offline copy and sync queue. |
 | `public/sw.js` | Lets the phone page open with no signal (over HTTPS). |
 | `public/shared.js` | Helpers used by both pages (DOM builder, countdowns, alert banners, weather icons, events for a day). |
 | `public/holidays.js` | Holiday dates (including Easter, Thanksgiving and Lunar New Year), seasons, and the drawings for the garlands, corner piles and drifting pieces. |
@@ -265,7 +268,7 @@ npm start                            # http://localhost:8080 and /phone
 | `scripts/faces.ps1` | Finds the faces in new photos (Windows' built-in face detector) so the slideshow crops around them; results go in `data/photo-faces.json`. |
 | `scripts/start-kiosk.ps1` | Runs at sign-in: keeps the server running and opens Edge full screen. |
 
-The screens poll `/api/version` every few seconds and reload `/api/state` when it changes. Changes go through small JSON endpoints (`POST`/`PUT`/`DELETE` on `/api/chores`, `/api/notes`, `/api/countdowns`, `/api/departures`, `/api/grocery`, `/api/events`). Add `?at=<date-time>` to the kitchen screen's URL to preview any time of day, and `&view=calendar` (or `chores`, `grocery`, `watch`) to open another tab; previews never turn the monitor off.
+The screens poll `/api/version` every few seconds and reload `/api/state` when it changes. Changes go through small JSON endpoints (`POST`/`PUT`/`DELETE` on `/api/chores`, `/api/notes`, `/api/countdowns`, `/api/departures`, `/api/grocery`, `/api/events`, and `PUT /api/settings`). Add `?at=<date-time>` to the kitchen screen's URL to preview any time of day, and `&view=calendar` (or `chores`, `grocery`, `watch`) to open another tab; previews never turn the monitor off.
 
 ## License
 

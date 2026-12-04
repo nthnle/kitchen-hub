@@ -88,15 +88,15 @@ function setOnline(v) {
   if (!v) {
     const at = savedAt ? new Date(savedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : null;
     box.textContent = `No connection to the Kitchen Hub.${at ? ` Showing what was there at ${at}.` : ''}`
-      + (queue.length ? ' Your grocery changes will sync when you’re back online.' : '');
+      + (queue.length ? ' Your shopping list changes will sync when you’re back online.' : '');
   }
 }
 
 // onRemove adds a ✕ button beside the row.
-function checkItem(text, done, onclick, sub, color, onRemove) {
+function checkItem(text, done, onclick, sub, color, onRemove, label = text) {
   return el('li', { class: onRemove ? 'with-x' : '' }, el('button', { class: `chore${done ? ' done' : ''}`, onclick, style: color ? `--c:${color}` : null },
     el('span', { class: 'check' }, done ? '✓' : ''),
-    el('span', {}, text, sub ? el('span', { class: 'muted small' }, ` · ${sub}`) : null)),
+    el('span', {}, label, sub ? el('span', { class: 'muted small' }, ` · ${sub}`) : null)),
     onRemove ? el('button', { class: 'x', title: `Remove “${text}”`, 'aria-label': `Remove ${text}`, onclick: onRemove }, '✕') : null);
 }
 
@@ -136,7 +136,7 @@ async function loadWeather() {
       days[t] = { code: r.daily.weather_code[i], hi: Math.round(r.daily.temperature_2m_max[i]),
         lo: Math.round(r.daily.temperature_2m_min[i]), rain: r.daily.precipitation_probability_max[i] ?? 0 };
     });
-    wx = { temp: Math.round(r.current.temperature_2m), code: r.current.weather_code, days, at: r.at };
+    wx = { temp: Math.round(r.current.temperature_2m), code: r.current.weather_code, days, at: r.at, units: r.units };
     store.set('kh-wx', wx);
     render();
   } catch { /* keep the last forecast */ }
@@ -176,7 +176,7 @@ function renderToday() {
   const d = new Date();
   const h = d.getHours();
   document.getElementById('today-date').textContent = d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
-  document.getElementById('today-greet').textContent = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  document.getElementById('today-greet').replaceChildren(...[bi(h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening')].flat());
   const t = dayWx(d);
   document.getElementById('today-wx').replaceChildren(...(wx ? [icon(wxKind(wx.code, h < 6 || h >= 18)), el('b', {}, `${wx.temp}°`)] : []));
   document.getElementById('today-wx-line').textContent = t ? `${WX_WORD(t.code)} · H ${t.hi}° L ${t.lo}° · ${rainLine(d)}` : '';
@@ -187,7 +187,7 @@ function renderToday() {
 
   const evs = eventsOn(d);
   document.getElementById('today-events').replaceChildren(
-    el('div', { class: 'p-card-head' }, el('h2', {}, 'Today'), el('span', { class: 'muted small' }, nextCountdown() || '')),
+    el('div', { class: 'p-card-head' }, el('h2', {}, bi('Today')), el('span', { class: 'muted small' }, nextCountdown() || '')),
     ...(evs.length ? evs.map((e) => eventRow(e, d)) : [el('p', { class: 'muted' }, 'Nothing on the calendar today')]));
 
   const groups = choreGroups(d);
@@ -195,7 +195,7 @@ function renderToday() {
   card.hidden = !groups.length;
   const all = groups.reduce((n, g) => n + g.mine.length, 0), done = groups.reduce((n, g) => n + g.done, 0);
   card.replaceChildren(
-    el('div', { class: 'p-card-head' }, el('h2', {}, 'Chores'), el('span', { class: 'muted small' }, `${done} of ${all} done`)),
+    el('div', { class: 'p-card-head' }, el('h2', {}, bi('Chores')), el('span', { class: 'muted small' }, `${done} of ${all} done`)),
     el('div', { class: 'p-rings' }, groups.map((g) => {
       const left = g.mine.length - g.done;
       return el('div', { class: 'p-ring-person' }, ringSvg(g.color, g.done / g.mine.length, left ? String(left) : '✓'),
@@ -204,8 +204,8 @@ function renderToday() {
 
   const left = S.grocery.filter((g) => !g.done);
   document.getElementById('today-grocery').replaceChildren(
-    el('div', { class: 'p-card-head' }, el('h2', {}, 'Grocery list'), el('span', { class: 'muted small' }, left.length ? `${left.length} to get` : '')),
-    el('p', { class: left.length ? 'p-groc-line' : 'muted' }, left.length ? left.map((g) => g.text).join(' · ') : 'The list is empty'));
+    el('div', { class: 'p-card-head' }, el('h2', {}, bi('Shopping list')), el('span', { class: 'muted small' }, left.length ? `${left.length} to get` : '')),
+    el('p', { class: left.length ? 'p-groc-line' : 'muted' }, left.length ? left.map((g) => itemText(g.text)).join(' · ') : 'The list is empty'));
 }
 function nextCountdown() {
   const c = upcomingCountdowns(S.countdowns)[0];
@@ -333,6 +333,8 @@ const editRow = (onEdit, content, onDelete) => el('li', {},
   el('button', { class: 'x', title: 'Delete', onclick: onDelete }, '✕'));
 
 function render() {
+  setBilingual(S.vietnamese);
+  renderSettings();
   renderToday();
   renderAgenda();
   renderChores();
@@ -343,7 +345,7 @@ function render() {
   g.replaceChildren(...items.map((i) => checkItem(i.text, i.done,
     () => groceryChange({ url: `/api/grocery/${i.id}/toggle`, body: { done: !i.done } }),
     i.pending && !online ? 'waiting to sync' : '', null,
-    () => groceryChange({ url: `/api/grocery/${i.id}/remove`, body: {} }))));
+    () => groceryChange({ url: `/api/grocery/${i.id}/remove`, body: {} }), itemNodes(i.text))));
   if (!S.grocery.length) g.replaceChildren(el('p', { class: 'empty' }, 'The list is empty.'));
   const leftN = S.grocery.filter((i) => !i.done).length;
   document.getElementById('grocery-count').textContent = leftN ? `${leftN} to get` : '';
@@ -536,6 +538,50 @@ document.getElementById('note-form').addEventListener('submit', (e) => {
   });
 });
 
+// ---------- settings ----------
+// Each change saves on its own (PUT /api/settings); the kitchen screen picks it up within a few seconds.
+const settingsForm = document.getElementById('settings-form');
+const settingsStatus = document.getElementById('settings-status');
+const fmtHm = (v) => { const [h, m] = v.split(':').map(Number); return h === 0 && m === 0 ? 'Midnight' : new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+function renderSettings() {
+  const now = {
+    vietnamese: !!S.vietnamese, units: (S.weather && S.weather.units) || 'fahrenheit',
+    photoFrameAfterMinutes: S.idleMinutes, slideSeconds: S.slideSeconds, videoSound: !!S.videoSound,
+    screenOffAt: S.screenOffAt, showCountdownsWithinDays: S.countdownDays,
+    holidayDecor: S.holidayDecor !== false, seasonDecor: S.seasonDecor !== false, holidayMotion: S.holidayMotion !== false,
+  };
+  for (const [name, v] of Object.entries(now)) {
+    const input = settingsForm.elements[name];
+    if (!input || input === document.activeElement || v === undefined) continue;
+    if (input.type === 'checkbox') { input.checked = v; continue; }
+    const value = String(v);
+    // A value set in config.json that isn't one of the choices still shows as it is.
+    if (![...input.options].some((o) => o.value === value)) {
+      const label = name === 'screenOffAt' ? fmtHm(value) : name === 'slideSeconds' ? `${value} seconds`
+        : name === 'photoFrameAfterMinutes' ? `${value} minutes` : name === 'showCountdownsWithinDays' ? `${value} days before` : value;
+      input.add(new Option(label, value));
+    }
+    input.value = value;
+  }
+}
+settingsForm.addEventListener('change', async (e) => {
+  const input = e.target;
+  const value = input.type === 'checkbox' ? input.checked
+    : input.name === 'screenOffAt' && input.value === 'false' ? false
+      : 'num' in input.dataset ? Number(input.value) : input.value;
+  if (!online) { settingsStatus.textContent = 'Settings need a connection to the kitchen PC. Try again when you’re back online.'; renderSettings(); return; }
+  settingsStatus.textContent = 'Saving…';
+  try {
+    await api.send('PUT', '/api/settings', { [input.name]: value });
+    settingsStatus.textContent = 'Saved. The kitchen screen will show it in a few seconds.';
+    input.blur();
+    load(true);
+  } catch {
+    settingsStatus.textContent = 'Couldn’t save that. Check the connection and try again.';
+    renderSettings();
+  }
+});
+
 document.getElementById('countdown-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const title = document.getElementById('cd-title').value.trim();
@@ -615,7 +661,8 @@ async function load(force) {
     setOnline(true);
     render();
     if (queue.length) flush();
-    if (Date.now() - lastWxTry > (wx && Date.now() - wx.at < 3600e3 ? 30 : 5) * 60e3) loadWeather();
+    const unitsChanged = wx && S.weather && (S.weather.units || 'fahrenheit') !== (wx.units || 'fahrenheit');
+    if (unitsChanged || Date.now() - lastWxTry > (wx && Date.now() - wx.at < 3600e3 ? 30 : 5) * 60e3) loadWeather();
   } catch {
     setOnline(false);
   }

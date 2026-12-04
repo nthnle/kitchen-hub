@@ -2,7 +2,7 @@
 // only falls back to the last saved copy when it can't be reached, so updates show up right away.
 // Browsers only run this when the page is served over HTTPS.
 const CACHE = 'kitchen-hub-phone';
-const PHONE_FILES = ['/phone', '/phone.js', '/shared.js', '/style.css', '/manifest.json', '/icons/icon-192.png', '/icons/icon-180.png'];
+const PHONE_FILES = ['/phone', '/phone.js', '/shared.js', '/vi.js', '/style.css', '/manifest.json', '/icons/icon-192.png', '/icons/icon-180.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PHONE_FILES)).catch(() => {}));

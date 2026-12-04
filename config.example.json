@@ -14,6 +14,7 @@
   "photoFrameAfterMinutes": 5,
   "slideSeconds": 8,
   "videoSound": false,
+  "vietnamese": false,
   "google": { "clientId": "", "clientSecret": "" },
   "screenOffAt": "0:00",
   "showCountdownsWithinDays": 30,

@@ -40,6 +40,42 @@ const PORT = config.port || 8080;
 const google = require('./google').createGoogle({ config, file: path.join(DATA_DIR, 'google.json'), port: PORT });
 const weather = require('./weather').createWeather({ config, file: path.join(DATA_DIR, 'weather.json') });
 
+// ---------- settings (phone page → More → Settings) ----------
+// Everyday options anyone can change from a phone. Saved in data/settings.json and laid over
+// config.json, which keeps the setup (calendars, people, Google, location) out of reach.
+const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
+const int = (min, max) => (v) => (Number.isInteger(v) && v >= min && v <= max ? v : undefined);
+const bool = (v) => (typeof v === 'boolean' ? v : undefined);
+const SETTINGS = {
+  vietnamese: { check: bool, read: () => config.vietnamese === true },
+  slideSeconds: { check: int(3, 60), read: () => config.slideSeconds ?? 8 },
+  photoFrameAfterMinutes: { check: int(0, 120), read: () => config.photoFrameAfterMinutes ?? 5 },
+  videoSound: { check: bool, read: () => config.videoSound === true },
+  // "H:MM" (24-hour), or false for never
+  screenOffAt: {
+    check: (v) => (v === false || (typeof v === 'string' && /^([01]?\d|2[0-3]):[0-5]\d$/.test(v)) ? v : undefined),
+    read: () => (config.screenOffAt === undefined ? '0:00' : config.screenOffAt),
+  },
+  holidayDecor: { check: bool, read: () => config.holidayDecor !== false },
+  seasonDecor: { check: bool, read: () => config.seasonDecor !== false },
+  holidayMotion: { check: bool, read: () => config.holidayMotion !== false },
+  showCountdownsWithinDays: { check: int(1, 365), read: () => config.showCountdownsWithinDays ?? 60 },
+  units: {
+    check: (v) => (v === 'fahrenheit' || v === 'celsius' ? v : undefined),
+    read: () => (config.weather && config.weather.units === 'celsius' ? 'celsius' : 'fahrenheit'),
+  },
+};
+function applySettings(s) {
+  for (const [k, v] of Object.entries(s)) {
+    if (!SETTINGS[k] || SETTINGS[k].check(v) === undefined) continue;
+    if (k === 'units') { if (config.weather) config.weather.units = v; } else config[k] = v;
+  }
+}
+let savedSettings = {};
+try { savedSettings = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); } catch { /* none yet */ }
+applySettings(savedSettings);
+const currentSettings = () => Object.fromEntries(Object.entries(SETTINGS).map(([k, s]) => [k, s.read()]));
+
 // ---------- state (chores, grocery list) ----------
 function loadState() {
   try {
@@ -380,10 +416,30 @@ app.get('/api/state', (req, res) => {
     // Videos the slideshow should wait for while their light copy is made (null: no ffmpeg, play originals).
     videosConverting: ffmpeg ? listVideos().filter((n) => !slideReady(n) && !convertFailed.has(n)) : null,
     videoSound: config.videoSound === true,
+    vietnamese: config.vietnamese === true, // Vietnamese under the English (vi.js)
     recentGroceries: recentGroceries(),
   });
 });
 app.get('/api/version', (req, res) => res.json({ version }));
+app.get('/api/settings', (req, res) => res.json(currentSettings()));
+app.put('/api/settings', async (req, res) => {
+  const body = req.body || {};
+  const changes = {};
+  for (const [k, v] of Object.entries(body)) {
+    if (!SETTINGS[k]) return res.status(400).json({ error: `unknown setting: ${k}` });
+    if (SETTINGS[k].check(v) === undefined) return res.status(400).json({ error: `not a valid value for ${k}` });
+    changes[k] = v;
+  }
+  const unitsChanged = 'units' in changes && changes.units !== SETTINGS.units.read();
+  savedSettings = { ...savedSettings, ...changes };
+  const tmp = SETTINGS_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(savedSettings, null, 2));
+  fs.renameSync(tmp, SETTINGS_FILE);
+  applySettings(changes);
+  if (unitsChanged) await weather.refresh(); // the forecast is fetched in the chosen units
+  version++;
+  res.json(currentSettings());
+});
 app.get('/api/weather', (req, res) => {
   const f = weather.forClients();
   if (!f) return res.status(503).json({ error: weather.error() || 'no forecast yet' });

@@ -36,7 +36,7 @@ function el(tag, attrs = {}, ...children) {
 
 // An "Add again" button with a small ✕ beside it that forgets the item.
 const quickChip = (text, onAdd, onForget) => el('span', { class: 'quick-pair' },
-  el('button', { class: 'quick-chip', onclick: onAdd }, `+ ${text}`),
+  el('button', { class: 'quick-chip', onclick: onAdd }, '+ ', typeof itemNodes === 'function' ? itemNodes(text) : text),
   el('button', { class: 'quick-forget', title: `Stop suggesting “${text}”`, 'aria-label': `Stop suggesting ${text}`, onclick: onForget }, '✕'));
 
 const DAY_NAMES =['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];

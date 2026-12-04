@@ -721,3 +721,17 @@ button.danger { color: #B42318; border-color: currentColor; }
 .board-cols { padding: 6px; margin: calc(0.6em - 6px) -6px -6px; }
 /* "waiting to sync" stays readable on a checked-off item */
 body.phone .chore.done .muted { display: inline-block; text-decoration: none; }
+
+/* Vietnamese under the English ("vietnamese": true in config.json; see vi.js) */
+body:not(.bilingual) .vi { display: none; }
+.vi { display: block; font-size: 0.7em; font-weight: 500; color: var(--muted); letter-spacing: 0; line-height: 1.25; margin-top: 0.1em; }
+.vi-item { display: inline; font-size: 0.85em; margin: 0 0 0 0.5em; }
+.done .vi-item { color: inherit; }
+.tabs button > span { display: inline-flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+.tabs .vi { font-size: 0.72em; margin: 0; color: inherit; opacity: 0.75; }
+.p-tabs .vi { font-size: 0.6rem; margin: 0; color: inherit; opacity: 0.8; line-height: 1.1; }
+.greet-hi .vi { font-size: 0.5em; }
+
+/* Phone page → More → Settings */
+.settings h3 { margin: 0.7rem 0 0; font-size: 0.95rem; color: var(--ink2); }
+.set-row { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.95rem; }

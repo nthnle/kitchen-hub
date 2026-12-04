@@ -213,7 +213,7 @@ function countdownCard(max = 3) {
   const title = 'Coming up';
   const list = countdownList(max);
   if (!list.length) return null;
-  return el('section', { class: 'card-w' }, el('h2', {}, title),
+  return el('section', { class: 'card-w' }, el('h2', {}, bi(title)),
     list.map((c) => el('div', { class: 'cd-row' },
       el('div', {}, el('div', { class: 'cd-title' }, c.title), el('div', { class: 'muted small' }, fmtShortDate(c.when))),
       el('div', { class: 'cd-days' }, daysLabel(c.days)))));
@@ -223,8 +223,8 @@ function groceryCard() {
   const left = groceryItems().filter((g) => !g.done);
   if (!left.length) return null;
   return el('button', { class: 'card-w groc-card', onclick: () => showView('grocery') },
-    el('div', { class: 'tl-top' }, el('h2', {}, 'Grocery list'), el('span', { class: 'muted' }, `${left.length} to get`)),
-    el('div', { class: 'groc-line' }, left.map((g) => g.text).join(' · ')));
+    el('div', { class: 'tl-top' }, el('h2', {}, bi('Shopping list')), el('span', { class: 'muted' }, `${left.length} to get`)),
+    el('div', { class: 'groc-line' }, left.map((g) => itemText(g.text)).join(' · ')));
 }
 // Your chores plus the trash nights from config.json.
 const allChores = () => [...S.chores, ...(S.trash || [])];
@@ -258,7 +258,7 @@ function choresCard() {
   const stats = choreStats();
   if (!stats.length) return null;
   // What's left under each person; click one to check it off. fitChores() trims the list to the space there is.
-  return el('section', { class: 'card-w chores-home' }, el('h2', {}, 'Chores today'),
+  return el('section', { class: 'card-w chores-home' }, el('h2', {}, bi('Chores today')),
     stats.map((p) => el('div', { class: 'chore-group', style: `--c:${p.color}` },
       el('button', { class: 'ring-row', onclick: () => showView('chores') },
         ring(p.color, p.done / p.total),
@@ -465,7 +465,7 @@ function quietDay(d) {
 function choreBoard() {
   const stats = choreStats();
   return el('section', { class: 'card-w board' },
-    el('div', { class: 'tl-top' }, el('h2', {}, 'Chores today'),
+    el('div', { class: 'tl-top' }, el('h2', {}, bi('Chores today')),
       el('button', { class: 'board-link', onclick: () => showView('chores') }, 'Add or change chores')),
     el('div', { class: 'board-cols', style: `--n:${stats.length}` }, stats.map((p) => {
       const ordered = [...p.left, ...p.mine.filter((c) => !p.left.includes(c))];
@@ -488,10 +488,10 @@ function todayCard(d) {
   const tmr = addDays(d, 1);
   const next = items.length <= 1 ? eventsOn(tmr) : [];
   const shown = next.slice(0, next.length > 3 ? 2 : 3);
-  return el('section', { class: 'card-w' }, el('h2', {}, 'Today'),
+  return el('section', { class: 'card-w' }, el('h2', {}, bi('Today')),
     items.length ? agendaList(d, items) : el('p', { class: 'muted' }, 'Nothing else on the calendar'),
     next.length ? el('div', { class: 'ag-next' },
-      el('h3', {}, `Tomorrow · ${tmr.toLocaleDateString([], { weekday: 'long' })}`),
+      el('h3', {}, biTomorrow(tmr)),
       agendaList(d, shown),
       next.length > shown.length ? el('button', { class: 'ag-more', onclick: () => showView('calendar') }, `+${next.length - shown.length} more`) : null) : null);
 }
@@ -518,7 +518,7 @@ function homeDay(d) {
     banner,
     el('div', { class: 'day-grid' },
       el('section', { class: 'card-w tl-card' },
-        el('div', { class: 'tl-top' }, el('h2', {}, 'Today'), el('span', { class: 'muted' }, nextUp(d))),
+        el('div', { class: 'tl-top' }, el('h2', {}, bi('Today')), el('span', { class: 'muted' }, nextUp(d))),
         allDay.length ? el('div', { class: 'allday' }, allDay.map((e) => el('button', { class: 'allday-chip', ...eventAttrs(e), style: `--c:${e.color || '#C2502A'}` }, e.title))) : null,
         body),
       el('div', { class: 'side' }, el('div', { class: 'notes' }, notesNodes()), choresCard(), groceryCard(), countdownCard(banner ? 1 : 2))),
@@ -555,7 +555,7 @@ function homeMorning(d) {
     ] : [
       el('div', { class: 'col' },
         departureBanner('morning'),
-        el('section', { class: 'card-w grow' }, el('h2', {}, 'Today'), agendaList(d, eventsOn(d)))),
+        el('section', { class: 'card-w grow' }, el('h2', {}, bi('Today')), agendaList(d, eventsOn(d)))),
       el('div', { class: 'col' }, el('div', { class: 'notes' }, notesNodes()), countdownCard(), choresCard()),
     ]));
 }
@@ -577,7 +577,7 @@ function homeEvening(d) {
         el('div', {}, el('b', {}, `${Math.round(wx.cur.temperature_2m)}°`), lowTonight != null ? el('span', { class: 'muted' }, `low of ${lowTonight}° tonight`) : null,
           el('span', { class: 'muted' }, nextSun(d)))) : null),
     el('div', { class: 'eve-grid' },
-      el('section', { class: 'card-w' }, el('h2', {}, 'Before bed'),
+      el('section', { class: 'card-w' }, el('h2', {}, bi('Before bed')),
         todays.length ? el('div', { class: 'card-scroll bed-list' }, todays.map((ch) => el('button', { class: 'bed-row', onclick: () => toggleChore(ch) },
           el('span', { class: 'avatar sm', style: `--c:${personColor(S.people, ch.person)}` }, (ch.person || '★')[0]),
           el('span', { class: 'bed-text' }, el('b', {}, ch.title, lateTag(ch)), el('span', { class: 'muted' }, ch.person || 'Everyone')),
@@ -586,7 +586,7 @@ function homeEvening(d) {
         Object.keys(starsToday).length ? el('div', { class: 'stars-today' }, el('span', { class: 'muted' }, 'Stars earned today'),
           el('div', {}, Object.entries(starsToday).map(([p, n]) => el('span', {}, `${p} ★${n}`)))) : null),
       el('section', { class: 'card-w' },
-        el('div', { class: 'tl-top' }, el('h2', {}, `Tomorrow · ${tmr.toLocaleDateString([], { weekday: 'long' })}`),
+        el('div', { class: 'tl-top' }, el('h2', {}, biTomorrow(tmr)),
           f1 ? el('span', { class: 'strip-wx big' }, icon(wxKind(f1.code)), el('b', {}, `${f1.hi}°`), el('span', { class: 'muted' }, `/ ${f1.lo}°`)) : null),
         adviceList(tomorrowAdvice()),
         eventsOn(tmr).length ? eventsOn(tmr).map((e) => el('button', { class: 'tmr-ev', ...eventAttrs(e), style: `--c:${e.color || '#C2502A'}` },
@@ -594,12 +594,12 @@ function homeEvening(d) {
           : el('p', { class: 'empty' }, 'Nothing on the calendar tomorrow'),
         el('div', { class: 'notes' }, notesNodes())),
       el('section', { class: 'card-w' },
-        el('div', { class: 'tl-top' }, el('h2', {}, 'Grocery list'), el('span', { class: 'muted' }, `${groceryItems().filter((g) => !g.done).length} to get`)),
+        el('div', { class: 'tl-top' }, el('h2', {}, bi('Shopping list')), el('span', { class: 'muted' }, `${groceryItems().filter((g) => !g.done).length} to get`)),
         groceryItems().length ? el('div', { class: 'groc card-scroll' }, groceryItems().map((g) => el('button', { class: `groc-row${g.done ? ' done' : ''}`, onclick: () => toggleGrocery(g) },
-          el('span', { class: 'groc-check' }, g.done ? icon('check') : null), el('span', {}, g.text))))
+          el('span', { class: 'groc-check' }, g.done ? icon('check') : null), el('span', {}, itemNodes(g.text)))))
           : el('p', { class: 'empty' }, 'The list is empty'),
         quickAdd(6),
-        el('p', { class: 'muted small' }, 'Add more from your phone or the Groceries tab (press 4)'))));
+        el('p', { class: 'muted small' }, 'Add more from your phone or the Shopping tab (press 4)'))));
 }
 
 // ---------- Home: night ----------
@@ -636,7 +636,7 @@ function holidayChip(d) {
 // Mornings and evenings say the holiday greeting instead of "Good morning".
 function greetLine(d, normal) {
   const h = holidayNow(d);
-  if (!h || !h.greet) return el('span', { class: 'greet-hi' }, normal);
+  if (!h || !h.greet) return el('span', { class: 'greet-hi' }, bi(normal));
   return el('span', { class: 'greet-hi holiday-greet', style: `--hc:${h.color}` },
     el('span', { lang: h.greetingLang }, h.greeting), h.sub ? el('span', { class: 'holiday-sub' }, h.sub) : null);
 }
@@ -759,7 +759,7 @@ function renderCalendar() {
   }
   document.getElementById('notes').replaceChildren(...notesNodes());
   const cds = countdownList(5);
-  document.getElementById('countdowns').replaceChildren(...(cds.length ? [el('h2', { class: 'mt' }, 'Coming up'),
+  document.getElementById('countdowns').replaceChildren(...(cds.length ? [el('h2', { class: 'mt' }, bi('Coming up')),
     ...cds.map((c) => el('div', { class: 'cd-row' },
       el('div', {}, el('div', { class: 'cd-title' }, c.title), el('div', { class: 'muted small' }, fmtShortDate(c.when))),
       el('div', { class: 'cd-days' }, daysLabel(c.days))))] : []));
@@ -850,7 +850,7 @@ function renderGrocery() {
   const items = groceryItems();
   ul.replaceChildren(...items.map((g) =>
     el('li', { class: 'with-x' }, el('button', { class: `chore${g.done ? ' done' : ''}`, onclick: () => toggleGrocery(g) },
-      el('span', { class: 'check' }, g.done ? icon('check') : null), el('span', {}, g.text)),
+      el('span', { class: 'check' }, g.done ? icon('check') : null), el('span', {}, itemNodes(g.text))),
       el('button', { class: 'x', title: `Remove “${g.text}”`, 'aria-label': `Remove ${g.text}`, onclick: () => removeGrocery(g) }, '✕'))));
   if (!items.length) ul.replaceChildren(el('p', { class: 'empty' }, 'The list is empty.'));
   document.getElementById('grocery-clear').hidden = !items.some((g) => g.done);
@@ -1375,6 +1375,8 @@ async function load(force) {
       if (version === lastVersion) return;
     }
     S = await api.get('/api/state');
+    setBilingual(S.vietnamese);
+    if (wx && S.weather && (S.weather.units || 'fahrenheit') !== wx.units) loadWeather(); // switched °F/°C in Settings
     lastVersion = S.version;
     lastLoadOk = Date.now();
     renderCalendar(); renderChores(); renderGrocery(); renderServices();

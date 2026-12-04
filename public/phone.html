@@ -31,7 +31,7 @@
   </div>
 
   <div class="tab" id="tab-calendar">
-    <header class="p-head"><h1>Calendar</h1><button id="add-event" class="p-add" hidden>+ Add event</button></header>
+    <header class="p-head"><h1>Calendar<span class="vi" lang="vi">Lịch</span></h1><button id="add-event" class="p-add" hidden>+ Add event</button></header>
     <div class="card" id="agenda"></div>
     <button id="agenda-more" class="ghost wide">Show the next week</button>
     <p class="muted small" id="cal-help">Add events in your phone's calendar app as usual. The kitchen screen checks every 10 minutes, but Google can take a few hours to share a change.</p>
@@ -39,14 +39,14 @@
   </div>
 
   <div class="tab" id="tab-chores">
-    <header class="p-head"><h1>Chores today</h1><span class="muted" id="chores-total"></span></header>
+    <header class="p-head"><h1>Chores today<span class="vi" lang="vi">Việc nhà hôm nay</span></h1><span class="muted" id="chores-total"></span></header>
     <div class="chips" id="chore-chips" role="group" aria-label="Show chores for"></div>
     <div class="card"><ul id="chores-today" class="checklist"></ul></div>
     <p class="p-foot"><span class="muted small" id="chore-stars"></span><a href="#manage">Add or change chores</a></p>
   </div>
 
   <div class="tab" id="tab-groceries">
-    <header class="p-head"><h1>Groceries</h1><span class="muted" id="grocery-count"></span></header>
+    <header class="p-head"><h1>Shopping list<span class="vi" lang="vi">Danh sách mua sắm</span></h1><span class="muted" id="grocery-count"></span></header>
     <section class="card" id="groceries">
       <form id="grocery-form" class="add-row">
         <input id="grocery-input" placeholder="Add an item…" autocomplete="off">
@@ -133,15 +133,56 @@
       <div id="photos" class="thumbs"></div>
     </section>
 
+    <section class="card" id="settings">
+      <h2>⚙️ Settings</h2>
+      <form id="settings-form" class="stack settings">
+        <label class="check-row"><input type="checkbox" name="vietnamese"> Show Vietnamese with the English</label>
+        <label class="set-row">Temperature
+          <select name="units"><option value="fahrenheit">°F</option><option value="celsius">°C</option></select></label>
+
+        <h3>Slideshow</h3>
+        <label class="set-row">Start when the screen is left alone for
+          <select name="photoFrameAfterMinutes" data-num>
+            <option value="0">Never</option><option value="1">1 minute</option><option value="2">2 minutes</option>
+            <option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option>
+            <option value="30">30 minutes</option><option value="60">1 hour</option>
+          </select></label>
+        <label class="set-row">Each photo stays for
+          <select name="slideSeconds" data-num>
+            <option value="5">5 seconds</option><option value="8">8 seconds</option><option value="10">10 seconds</option>
+            <option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option>
+          </select></label>
+        <label class="check-row"><input type="checkbox" name="videoSound"> Play videos with sound</label>
+
+        <h3>Screen</h3>
+        <label class="set-row">Turn the screen off at night
+          <select name="screenOffAt">
+            <option value="false">Never</option><option value="21:00">9:00 PM</option><option value="22:00">10:00 PM</option>
+            <option value="23:00">11:00 PM</option><option value="0:00">Midnight</option><option value="1:00">1:00 AM</option>
+          </select></label>
+        <label class="set-row">Show countdowns starting
+          <select name="showCountdownsWithinDays" data-num>
+            <option value="7">1 week before</option><option value="14">2 weeks before</option><option value="30">1 month before</option>
+            <option value="60">2 months before</option><option value="90">3 months before</option><option value="365">1 year before</option>
+          </select></label>
+
+        <h3>Decorations</h3>
+        <label class="check-row"><input type="checkbox" name="holidayDecor"> Holiday decorations</label>
+        <label class="check-row"><input type="checkbox" name="seasonDecor"> Season garland between holidays</label>
+        <label class="check-row"><input type="checkbox" name="holidayMotion"> Moving decorations (twinkling lights, falling pieces)</label>
+      </form>
+      <p id="settings-status" class="muted small" role="status">Changes save right away and show on the kitchen screen within a few seconds.</p>
+    </section>
+
   </div>
   </main>
 
   <nav class="p-tabs" aria-label="Sections">
-    <a href="#today" data-tab="today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Today</a>
-    <a href="#calendar" data-tab="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4"/></svg>Calendar</a>
-    <a href="#chores" data-tab="chores"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>Chores</a>
-    <a href="#groceries" data-tab="groceries"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.5l2.2 10.5h10.6L20.5 7H7M9.5 19.5h.01M17 19.5h.01"/></svg>Groceries</a>
-    <a href="#more" data-tab="more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>More</a>
+    <a href="#today" data-tab="today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Today<span class="vi" lang="vi">Hôm nay</span></a>
+    <a href="#calendar" data-tab="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4"/></svg>Calendar<span class="vi" lang="vi">Lịch</span></a>
+    <a href="#chores" data-tab="chores"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>Chores<span class="vi" lang="vi">Việc nhà</span></a>
+    <a href="#groceries" data-tab="groceries"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.5l2.2 10.5h10.6L20.5 7H7M9.5 19.5h.01M17 19.5h.01"/></svg>Shopping<span class="vi" lang="vi">Mua sắm</span></a>
+    <a href="#more" data-tab="more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>More<span class="vi" lang="vi">Thêm</span></a>
   </nav>
 
   <dialog id="photo-view" class="photo-view">
@@ -155,6 +196,7 @@
   </dialog>
 
   <script src="shared.js"></script>
+  <script src="vi.js"></script>
   <script src="phone.js"></script>
 </body>
 </html>
