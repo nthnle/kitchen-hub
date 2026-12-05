@@ -59,6 +59,16 @@
 
   </div>
 
+  <div class="tab" id="tab-find">
+    <header class="p-head"><h1>Where is it?<span class="vi" lang="vi">Để ở đâu?</span></h1><button id="find-add" class="p-add">+ Put away</button></header>
+    <label class="find-search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.8-4.8"/></svg>
+      <input id="find-q" type="search" placeholder="What are you looking for?" autocomplete="off" aria-label="What are you looking for?">
+    </label>
+    <div id="find-box" class="find-box"></div>
+    <datalist id="stuff-rooms"></datalist><datalist id="stuff-units"></datalist><datalist id="stuff-spots"></datalist>
+  </div>
+
   <div class="tab" id="tab-more">
     <header class="p-head"><h1>More</h1></header>
     <section class="card" id="notes">
@@ -182,6 +192,7 @@
     <a href="#calendar" data-tab="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4"/></svg>Calendar<span class="vi" lang="vi">Lịch</span></a>
     <a href="#chores" data-tab="chores"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>Chores<span class="vi" lang="vi">Việc nhà</span></a>
     <a href="#groceries" data-tab="groceries"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.5l2.2 10.5h10.6L20.5 7H7M9.5 19.5h.01M17 19.5h.01"/></svg>Shopping<span class="vi" lang="vi">Mua sắm</span></a>
+    <a href="#find" data-tab="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.8-4.8"/></svg>Find<span class="vi" lang="vi">Tìm</span></a>
     <a href="#more" data-tab="more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>More<span class="vi" lang="vi">Thêm</span></a>
   </nav>
 
@@ -197,6 +208,7 @@
 
   <script src="shared.js"></script>
   <script src="vi.js"></script>
+  <script src="stuff.js"></script>
   <script src="phone.js"></script>
 </body>
 </html>

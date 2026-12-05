@@ -23,6 +23,7 @@ function showView(name) {
   document.body.classList.toggle('on-home', name === 'home');
   if (name === 'home') renderHome();
   else { document.body.classList.remove('night'); updateDecor(); }
+  if (name === 'find') renderFind();
 }
 document.querySelectorAll('.tabs button').forEach((b) =>
   b.addEventListener('click', () => (b.dataset.action === 'frame' ? startFrame(true) : showView(b.dataset.view)))
@@ -867,6 +868,20 @@ document.getElementById('grocery-form').addEventListener('submit', (e) => {
 document.getElementById('grocery-clear').addEventListener('click', () => act(() => api.send('POST', '/api/grocery/clear-done')));
 document.getElementById('add-event').addEventListener('click', addEvent);
 
+// ---------- Find tab: where things are put away (added and changed from the phone) ----------
+let findAt = null;
+const findQ = document.getElementById('find-q');
+function renderFind() {
+  if (currentView !== 'find' || !S) return;
+  Stuff.render(document.getElementById('find-box'), {
+    items: S.stuff || [], photos: S.spotPhotos || {}, query: findQ.value, at: findAt,
+    go: (at) => { findAt = at; renderFind(); },
+    emptyHint: 'Add drawers, shelves and bins from your phone: open its Find tab and tap “+ Put away”.',
+  });
+}
+findQ.addEventListener('input', renderFind);
+window.addEventListener('resize', renderFind);
+
 // ---------- Watch tab ----------
 function renderServices() {
   document.getElementById('services').replaceChildren(...S.services.map((s) =>
@@ -1253,6 +1268,7 @@ setInterval(() => {
   if (idleMin > limit) {
     document.querySelectorAll('dialog[open]').forEach((dlg) => dlg.close());
     if (wokeAt) { wokeAt = 0; renderHome(); }
+    if (findQ.value || findAt) { findQ.value = ''; findAt = null; } // Find starts fresh next time
     if (currentView !== 'home') showView('home');
     if (S.idleMinutes > 0 && currentMode() === 'day' && !severeAlertActive()) startFrame(false);
   }
@@ -1261,9 +1277,9 @@ setInterval(() => {
 }, 15000);
 
 // ---------- keyboard (the kitchen PC has a keyboard and touchpad) ----------
-// 1–6 switch tabs, H or Esc goes Home, G jumps to the grocery box (or just type on the Groceries tab),
-// N starts a new note (a new chore on the Chores tab), Ctrl+Z undoes.
-const TAB_KEYS = { 1: 'home', 2: 'calendar', 3: 'chores', 4: 'grocery', 5: 'watch' };
+// 1–7 switch tabs, H or Esc goes Home, G jumps to the grocery box (or just type on the Groceries tab),
+// F jumps to Find's search (or just type on the Find tab), N starts a new note (a new chore on the Chores tab), Ctrl+Z undoes.
+const TAB_KEYS = { 1: 'home', 2: 'calendar', 3: 'chores', 4: 'grocery', 5: 'watch', 7: 'find' };
 const typing = (t) => t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 window.addEventListener('keydown', (e) => {
   enterFullscreen();
@@ -1280,13 +1296,14 @@ window.addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]')) return; // Esc closes it natively
   if (typing(e.target)) {
     if (e.key === 'Escape') { e.target.blur(); return; }
-    // An empty text box lets 1–6 switch tabs, so you're never stuck in one.
+    // An empty text box lets 1–7 switch tabs, so you're never stuck in one.
     const emptyText = e.target.tagName === 'INPUT' && ['text', 'search'].includes(e.target.type) && !e.target.value;
-    if (!(emptyText && /^[1-6]$/.test(e.key))) return;
+    if (!(emptyText && /^[1-7]$/.test(e.key))) return;
     e.target.blur();
   }
-  // On the Groceries tab, just start typing: a letter goes straight into the "Add an item" box.
+  // On the Groceries and Find tabs, just start typing: a letter goes straight into the box.
   if (currentView === 'grocery' && e.key.length === 1 && /\p{L}/u.test(e.key)) { document.getElementById('grocery-input').focus(); return; }
+  if (currentView === 'find' && e.key.length === 1 && /\p{L}/u.test(e.key)) { findQ.focus(); return; }
   const k = e.key.toLowerCase();
   if (TAB_KEYS[k]) {
     e.preventDefault();
@@ -1295,6 +1312,7 @@ window.addEventListener('keydown', (e) => {
   else if (k === '6') { e.preventDefault(); startFrame(true); }
   else if (k === 'h' || k === 'escape') { e.preventDefault(); showView('home'); }
   else if (k === 'g') { e.preventDefault(); showView('grocery'); document.getElementById('grocery-input').focus(); }
+  else if (k === 'f') { e.preventDefault(); showView('find'); findQ.focus(); }
   else if (k === 'n' && currentView === 'chores') { e.preventDefault(); document.getElementById('ca-title').focus(); }
   else if (k === 'n' && S) { e.preventDefault(); openNoteDialog(); }
 });
@@ -1379,7 +1397,7 @@ async function load(force) {
     if (wx && S.weather && (S.weather.units || 'fahrenheit') !== wx.units) loadWeather(); // switched °F/°C in Settings
     lastVersion = S.version;
     lastLoadOk = Date.now();
-    renderCalendar(); renderChores(); renderGrocery(); renderServices();
+    renderCalendar(); renderChores(); renderGrocery(); renderServices(); renderFind();
     renderAlerts(); renderHome(); renderStatus();
     makeStills();
   } catch (e) {

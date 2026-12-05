@@ -625,7 +625,7 @@ body.phone h2 { font-size: 1.15rem; }
 html:has(body.phone) { height: 100%; overflow: hidden; }
 body.phone { height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; padding: 0; }
 body.phone main { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 16px 1rem; }
-.p-tabs { flex: none; z-index: 10; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 0.3rem 0.25rem calc(0.4rem + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
+.p-tabs { flex: none; z-index: 10; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 0.3rem 0.25rem calc(0.4rem + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
 .p-tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15rem; min-height: 3.1rem; font-size: 0.72rem; font-weight: 500; color: var(--muted); text-decoration: none; }
 .p-tabs a[aria-current] { color: var(--accent); font-weight: 600; }
 .p-tabs svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -713,6 +713,95 @@ form [hidden] { display: none !important; }
 .photo-view .row2 { margin-top: 0.6rem; }
 button.danger { color: #B42318; border-color: currentColor; }
 .thumb .x { position: absolute; top: 2px; right: 2px; background: rgb(0 0 0 / 0.55); color: #fff; border-radius: 50%; width: 1.8rem; height: 1.8rem; min-width: 0; min-height: 0; padding: 0; }
+
+/* ---------- Find: where things are put away (kitchen Find tab and phone Find tab; sized in em) ---------- */
+.find-search { display: flex; align-items: center; gap: 0.6em; padding: 0 0.9em; min-height: 3.2em; border-radius: 14px; border: 2px solid var(--input-border); background: var(--panel); }
+.find-search:focus-within { border-color: var(--accent); }
+.find-search svg { width: 1.2em; height: 1.2em; flex: none; fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; }
+.find-search input { flex: 1; min-width: 0; border: 0; outline: none; background: none; padding: 0.6em 0; font-size: 1.1em; color: var(--ink); }
+.find-box { min-width: 0; }
+.find-map { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.find-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15em; margin: 0.5em 0 0.4em; font-weight: 600; }
+.find-crumbs button { border: 0; background: none; min-height: 44px; padding: 0.3em 0.35em; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+.find-crumbs .sep { color: var(--muted); }
+.find-crumbs .here { padding: 0.3em 0.35em; overflow-wrap: anywhere; }
+.find-empty { padding: 2em 1.2em; border: 2px dashed var(--input-border); border-radius: var(--radius); text-align: center; }
+.find-empty b { font-family: Outfit, sans-serif; font-size: 1.3em; }
+.find-empty p { margin: 0.4em 0 0; }
+/* house: a roof over the rooms, each sized by how much is in it */
+.house { display: flex; flex-direction: column; min-height: 0; }
+.house-roof { display: block; width: 100%; height: 3em; flex: none; }
+.house-roof rect, .house-roof polygon { fill: var(--ink2); }
+.floor { position: relative; flex: 1; min-height: 0; background: var(--ink2); border: 0.3em solid var(--ink2); border-top-width: 0.15em; border-radius: 0 0 0.4em 0.4em; }
+.room-tile { position: absolute; padding: 3px; }
+.room-tile > button { width: 100%; height: 100%; display: flex; flex-direction: column; gap: 0.2em; overflow: hidden; border: 0; border-radius: 4px; padding: 0.7em 0.8em; text-align: left; background: color-mix(in srgb, var(--tile) 18%, var(--panel)); color: var(--ink); }
+.room-tile b { font-family: Outfit, sans-serif; font-size: 1.25em; line-height: 1.1; overflow-wrap: anywhere; }
+.room-tile .muted { font-size: 0.82em; }
+.tile-peek { font-size: 0.82em; line-height: 1.35; color: var(--ink2); overflow: hidden; }
+.room-tile.small .tile-peek { display: none; }
+.room-tile.tiny > button { padding: 0.6em 0.5em; }
+.room-tile.tiny b, .room-tile.tiny .muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.room-tile.tiny b { font-size: 1em; }
+.room-tile.tiny .hit-badge { font-size: 0.7em; }
+.hit-badge { align-self: flex-start; padding: 0.15em 0.6em; border-radius: 999px; background: var(--accent-fill); color: #fff; font-size: 0.78em; font-weight: 700; white-space: nowrap; }
+.find-hit > button, .spot-front.find-hit { background: var(--note); color: var(--ink); }
+.find-dim { opacity: 0.4; }
+/* room: each piece of furniture with its drawers (handle), shelves (ledge) and bins (dashed) */
+.room-floor { position: relative; flex: 1; min-height: 0; border: 0.3em solid var(--ink2); border-radius: 0.5em; background: var(--bg); }
+.unit { position: absolute; padding: 0.35em; }
+.unit > div { height: 100%; display: flex; flex-direction: column; gap: 0.4em; overflow: hidden; padding: 0.5em; border: 2px solid var(--ink2); border-radius: 0.5em; background: var(--panel); }
+.unit h3 { margin: 0.1em 0.3em; font-family: Outfit, sans-serif; font-size: 1.05em; overflow-wrap: anywhere; }
+.spot-fronts { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.4em; overflow-y: auto; }
+.spot-front { position: relative; flex: 1 1 0; min-height: 2.9em; display: flex; justify-content: space-between; align-items: center; gap: 0.5em; padding: 0.5em 0.7em 0.9em; border: 1.5px solid color-mix(in srgb, var(--ink2) 30%, transparent); border-radius: 4px; background: color-mix(in srgb, #B5841F 18%, var(--panel)); color: var(--ink); text-align: left; font-weight: 600; }
+.spot-front::after { content: ""; position: absolute; left: 50%; bottom: 0.4em; width: 1.8em; height: 0.25em; margin-left: -0.9em; border-radius: 2px; background: var(--ink2); opacity: 0.55; }
+.spot-front.shelf { border: 0; border-bottom: 0.3em solid var(--ink2); border-radius: 2px; padding-bottom: 0.5em; background: color-mix(in srgb, #B5841F 9%, var(--panel)); }
+.spot-front.bin { border-style: dashed; border-radius: 0.6em; padding-bottom: 0.5em; }
+.spot-front.shelf::after, .spot-front.bin::after { display: none; }
+.spot-front span { min-width: 0; overflow-wrap: anywhere; }
+.spot-front small { flex: none; color: var(--muted); font-weight: 500; white-space: nowrap; }
+.spot-front.find-hit small { color: var(--ink2); font-weight: 700; }
+/* spot: its photo and what's in it */
+.spot-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1em; align-items: start; }
+.spot-pic { aspect-ratio: 4 / 3; display: grid; place-items: center; overflow: hidden; border: 0.3em solid var(--ink2); border-radius: 0.5em; background: var(--chip); color: var(--muted); text-align: center; }
+.spot-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.spot-info h2 { margin: 0; font-size: 1.6em; color: var(--ink); overflow-wrap: anywhere; }
+.spot-info > p { margin: 0.2em 0 0.8em; }
+.stuff-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.stuff-list li { border-bottom: 1px solid var(--line); }
+.stuff-row { width: 100%; min-height: 44px; display: flex; justify-content: space-between; align-items: baseline; gap: 0.8em; padding: 0.65em 0.3em; border: 0; background: none; text-align: left; color: var(--ink); }
+.stuff-row b { font-weight: 600; overflow-wrap: anywhere; }
+.stuff-row .muted { display: block; font-size: 0.85em; }
+.stuff-row .age { flex: none; font-size: 0.8em; color: var(--muted); white-space: nowrap; }
+.stuff-list li.find-hit .stuff-row { background: var(--note); }
+.spot-tools { display: flex; flex-wrap: wrap; gap: 0.5em; margin-top: 1em; }
+.spot-tools .ghost, .spot-tools .ghost-btn { min-height: 44px; }
+.ghost-btn { display: inline-flex; align-items: center; border: 1px solid var(--input-border); border-radius: 12px; padding: 0.6rem 1rem; color: var(--muted); cursor: pointer; }
+.ghost-btn input { display: none; }
+/* the answer, spelled out */
+.find-answers h2 { margin: 0.6em 0 0.5em; color: var(--ink); }
+.answer { width: 100%; display: flex; flex-direction: column; gap: 0.1em; margin-bottom: 0.5em; padding: 0.7em 0.9em; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); text-align: left; }
+.answer b { font-size: 1.1em; overflow-wrap: anywhere; }
+.answer .where { color: var(--ink2); font-size: 0.92em; overflow-wrap: anywhere; }
+.find-box mark { background: var(--note); color: inherit; padding: 0 0.1em; border-radius: 3px; }
+/* kitchen screen: search on top, map filling the tab; answers in a column beside it while searching */
+#view-find.active { display: flex; flex-direction: column; gap: 0.4rem; }
+.find-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem; }
+.find-top .find-search { flex: 0 1 38rem; }
+.display .find-box { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.display .find-box.searching { grid-template-columns: minmax(0, 1.5fr) minmax(18rem, 1fr); gap: 1.4rem; }
+.display .find-answers { min-height: 0; overflow-y: auto; padding: 6px; margin: -6px; }
+.display .house, .display .room-floor { flex: 1; }
+.display .spot-view { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); height: 100%; overflow-y: auto; }
+/* phone: the map at a fixed height, answers first while searching */
+.phone .find-search { margin-bottom: 0.4rem; }
+.phone .find-box { display: flex; flex-direction: column; }
+.phone .find-box.searching .find-answers { order: -1; }
+.phone .floor { height: 25rem; flex: none; }
+.phone .room-floor { height: 26rem; flex: none; }
+.phone .find-empty { margin-top: 0.8rem; }
+.f-label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.85em; color: var(--muted); min-width: 0; }
+.f-label > b { font-weight: 600; color: var(--ink2); }
+.f-label > b > span { font-weight: 400; color: var(--muted); }
 
 /* Scrolling and fitted areas clip anything past their edge, the keyboard focus ring included:
    leave it a few pixels of room (the negative margin keeps the layout where it was). */

@@ -63,6 +63,17 @@
       </div>
     </section>
 
+    <section id="view-find" class="view">
+      <div class="find-top">
+        <label class="find-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.8-4.8"/></svg>
+          <input id="find-q" type="search" placeholder="Where is… (just start typing)" autocomplete="off" aria-label="What are you looking for?">
+        </label>
+        <span class="muted small">Add or change things from your phone, on its Find tab.</span>
+      </div>
+      <div id="find-box" class="find-box"></div>
+    </section>
+
     <section id="view-watch" class="view">
       <div id="services" class="services"></div>
       <p class="hint">Opens in a new window. Close that window to come back here.</p>
@@ -82,6 +93,8 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M10 9l4 2-4 2z"/><path d="M8 20h8"/></svg><span>Watch<span class="vi" lang="vi">Xem</span></span><kbd>5</kbd></button>
     <button data-action="frame">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg><span>Photos<span class="vi" lang="vi">Hình ảnh</span></span><kbd>6</kbd></button>
+    <button data-view="find">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.8-4.8"/></svg><span>Find<span class="vi" lang="vi">Tìm</span></span><kbd>7</kbd></button>
   </nav>
   <div id="status-badge" class="status-badge" role="status" hidden></div>
   <div id="toast" class="toast" role="status" hidden></div>
@@ -113,6 +126,7 @@
 
   <script src="shared.js"></script>
   <script src="vi.js"></script>
+  <script src="stuff.js"></script>
   <script src="holidays.js"></script>
   <script src="app.js"></script>
 </body>

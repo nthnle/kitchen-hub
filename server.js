@@ -23,6 +23,7 @@ const PHOTO_DIR = path.join(DATA_DIR, 'photos');
 const THUMB_DIR = path.join(DATA_DIR, 'thumbs'); // small copies for the phone page's grid
 const UPLOAD_TMP = path.join(DATA_DIR, 'upload-tmp'); // video stills on their way to thumbs/
 const SLIDE_DIR = path.join(DATA_DIR, 'slideshow'); // 1080p 30 fps copies of videos, for the kitchen screen
+const SPOT_DIR = path.join(DATA_DIR, 'spots'); // photos of drawers, shelves and bins (Find); kept apart so they never join the slideshow
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
 const CONFIG_FILE = path.join(ROOT, 'config.json');
 const CONFIG_EXAMPLE = path.join(ROOT, 'config.example.json');
@@ -30,6 +31,7 @@ const CONFIG_EXAMPLE = path.join(ROOT, 'config.example.json');
 fs.mkdirSync(PHOTO_DIR, { recursive: true });
 fs.mkdirSync(THUMB_DIR, { recursive: true });
 fs.mkdirSync(SLIDE_DIR, { recursive: true });
+fs.mkdirSync(SPOT_DIR, { recursive: true });
 for (const f of fs.readdirSync(SLIDE_DIR)) if (f.endsWith('.tmp.mp4')) fs.rmSync(path.join(SLIDE_DIR, f), { force: true }); // cut off mid-conversion
 fs.rmSync(UPLOAD_TMP, { recursive: true, force: true }); // leftovers from an interrupted upload
 fs.mkdirSync(UPLOAD_TMP, { recursive: true });
@@ -89,6 +91,8 @@ state.countdowns ||= [];
 state.notes ||= [];
 state.departures ||= [];
 state.groceryHistory ||= {};
+state.stuff ||= []; // Find: { id, name, notes, room, unit, spot, added, updated }
+state.spotPhotos ||= {}; // Find: spot key → photo file name in data/spots
 // Seed quick-add buttons from anything already on the list.
 for (const g of state.grocery) state.groceryHistory[g.text.toLowerCase()] ||= { text: g.text, count: 1, last: Date.now() };
 function saveState() {
@@ -374,6 +378,7 @@ const app = express();
 app.use(express.json());
 app.use(express.static(path.join(ROOT, 'public')));
 app.use('/photos', express.static(PHOTO_DIR, { maxAge: '1d' }));
+app.use('/spots', express.static(SPOT_DIR, { maxAge: '30d', immutable: true })); // a new photo gets a new name
 app.get('/phone', (req, res) => res.sendFile(path.join(ROOT, 'public', 'phone.html')));
 
 // Everything a screen needs, in one request.
@@ -418,6 +423,8 @@ app.get('/api/state', (req, res) => {
     videoSound: config.videoSound === true,
     vietnamese: config.vietnamese === true, // Vietnamese under the English (vi.js)
     recentGroceries: recentGroceries(),
+    stuff: state.stuff,
+    spotPhotos: state.spotPhotos,
   });
 });
 app.get('/api/version', (req, res) => res.json({ version }));
@@ -1021,6 +1028,120 @@ app.delete('/api/photos/:name', (req, res) => {
 function listMedia(pattern) { return fs.readdirSync(PHOTO_DIR).filter((f) => pattern.test(f)).sort().reverse(); }
 function listPhotos() { return listMedia(PHOTO_EXT); }
 function listVideos() { return listMedia(VIDEO_EXT); }
+
+// ---------- Find: where things are put away ----------
+// Each thing sits in a spot (a drawer, shelf or bin), optionally inside a piece of furniture ("unit"), in a room.
+// Spots are matched without regard to capital letters, so "kitchen" and "Kitchen" are the same room.
+const spotKey = (room, unit, spot) => [room, unit, spot].map((s) => String(s || '').trim().toLowerCase()).join('\u001f');
+const keyOfItem = (i) => spotKey(i.room, i.unit, i.spot);
+function placeFields(body) {
+  const room = String(body.room || '').trim().slice(0, 40);
+  const unit = String(body.unit || '').trim().slice(0, 60);
+  const spot = String(body.spot || '').trim().slice(0, 80);
+  return room && spot ? { room, unit, spot } : null;
+}
+// A spot's photo goes once the last thing in it is deleted or moved out.
+function dropUnusedSpotPhotos() {
+  const used = new Set(state.stuff.map(keyOfItem));
+  for (const [key, file] of Object.entries(state.spotPhotos)) {
+    if (used.has(key)) continue;
+    fs.rmSync(path.join(SPOT_DIR, path.basename(file)), { force: true });
+    delete state.spotPhotos[key];
+  }
+}
+// Add one or more things to a spot: { room, unit, spot, items: [{ name, notes }] }.
+app.post('/api/stuff', (req, res) => {
+  const place = placeFields(req.body);
+  if (!place) return res.status(400).json({ error: 'Fill in the room and the drawer, shelf or bin.' });
+  const items = (Array.isArray(req.body.items) ? req.body.items : [])
+    .map((i) => ({ name: String((i && i.name) || '').trim().slice(0, 80), notes: String((i && i.notes) || '').trim().slice(0, 200) }))
+    .filter((i) => i.name).slice(0, 100);
+  if (!items.length) return res.status(400).json({ error: 'List at least one thing.' });
+  const now = Date.now();
+  for (const i of items) state.stuff.push({ id: id(), ...i, ...place, added: now, updated: now });
+  saveState();
+  res.json({ ok: true, added: items.length });
+});
+app.put('/api/stuff/:id', (req, res) => {
+  const place = placeFields(req.body);
+  const name = String(req.body.name || '').trim().slice(0, 80);
+  if (!place || !name) return res.status(400).json({ error: 'Fill in what it is, the room and the drawer, shelf or bin.' });
+  const item = findOr404(state.stuff, req, res);
+  if (!item) return;
+  Object.assign(item, { name, notes: String(req.body.notes || '').trim().slice(0, 200), ...place, updated: Date.now() });
+  dropUnusedSpotPhotos();
+  saveState();
+  res.json({ ok: true });
+});
+app.delete('/api/stuff/:id', (req, res) => {
+  state.stuff = state.stuff.filter((i) => i.id !== req.params.id);
+  dropUnusedSpotPhotos();
+  saveState();
+  res.json({ ok: true });
+});
+// Rename or move a whole spot, with everything in it and its photo: { from: place, to: place }.
+app.put('/api/spots', (req, res) => {
+  const from = placeFields(req.body.from || {}), to = placeFields(req.body.to || {});
+  if (!from || !to) return res.status(400).json({ error: 'Fill in the room and the drawer, shelf or bin.' });
+  const fk = spotKey(from.room, from.unit, from.spot), tk = spotKey(to.room, to.unit, to.spot);
+  const now = Date.now();
+  for (const i of state.stuff) if (keyOfItem(i) === fk) Object.assign(i, to, { updated: now });
+  if (fk !== tk && state.spotPhotos[fk]) {
+    // Its photo goes with it (and replaces one the other spot had).
+    if (state.spotPhotos[tk]) fs.rmSync(path.join(SPOT_DIR, path.basename(state.spotPhotos[tk])), { force: true });
+    state.spotPhotos[tk] = state.spotPhotos[fk];
+    delete state.spotPhotos[fk];
+  }
+  saveState();
+  res.json({ ok: true });
+});
+// A photo of a spot: multipart with room, unit, spot and "photo". Stored as a JPEG up to 1600 px.
+const spotUpload = multer({
+  storage: multer.diskStorage({ destination: UPLOAD_TMP, filename: (req, file, cb) => cb(null, `${Date.now()}-${id()}`) }),
+  limits: { fileSize: 40 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => cb(null, /^image\/(jpeg|png|webp|gif)$/.test(file.mimetype)),
+});
+app.post('/api/spot-photo', (req, res, next) => spotUpload.single('photo')(req, res, (err) => {
+  if (!err) return next();
+  if (req.file) fs.rmSync(req.file.path, { force: true });
+  res.status(err.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'That photo is over 40 MB.' : 'Upload failed.' });
+}), async (req, res) => {
+  const f = req.file;
+  const place = placeFields(req.body || {});
+  if (!f || !place) {
+    if (f) fs.rmSync(f.path, { force: true });
+    return res.status(400).json({ error: f ? 'Fill in the room and the drawer, shelf or bin.' : 'Pick a photo (JPEG, PNG, WebP or GIF).' });
+  }
+  let name;
+  try {
+    if (sharp) {
+      name = `${Date.now()}-${id()}.jpg`;
+      await sharp(f.path, { failOn: 'none' }).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 80, mozjpeg: true }).toFile(path.join(SPOT_DIR, name));
+    } else {
+      name = `${Date.now()}-${id()}${MEDIA_TYPES[f.mimetype]}`;
+      fs.copyFileSync(f.path, path.join(SPOT_DIR, name));
+    }
+  } catch {
+    return res.status(400).json({ error: 'That photo couldn’t be read. Try another one.' });
+  } finally {
+    fs.rmSync(f.path, { force: true });
+  }
+  const key = spotKey(place.room, place.unit, place.spot);
+  const old = state.spotPhotos[key];
+  state.spotPhotos[key] = name;
+  if (old) fs.rmSync(path.join(SPOT_DIR, path.basename(old)), { force: true });
+  saveState();
+  res.json({ ok: true });
+});
+app.post('/api/spot-photo/remove', (req, res) => {
+  const place = placeFields(req.body || {});
+  if (!place) return res.status(400).json({ error: 'Which spot?' });
+  const key = spotKey(place.room, place.unit, place.spot);
+  if (state.spotPhotos[key]) fs.rmSync(path.join(SPOT_DIR, path.basename(state.spotPhotos[key])), { force: true });
+  delete state.spotPhotos[key];
+  saveState();
+  res.json({ ok: true });
+});
 
 app.post('/api/calendar/refresh', async (req, res) => {
   await refreshCalendars();

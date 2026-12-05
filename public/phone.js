@@ -102,7 +102,7 @@ function checkItem(text, done, onclick, sub, color, onRemove, label = text) {
 
 // ---------- tabs ----------
 // #today #calendar #chores #groceries #more; old links to a section (#notes, #leave…) open More there.
-const TABS = ['today', 'calendar', 'chores', 'groceries', 'more'];
+const TABS = ['today', 'calendar', 'chores', 'groceries', 'find', 'more'];
 const SECTION_TAB = { notes: 'more', leave: 'more', manage: 'more', countdowns: 'more', 'photo-frame': 'more' };
 function route() {
   const h = location.hash.slice(1);
@@ -114,6 +114,7 @@ function route() {
   store.set('kh-tab', tab);
   if (SECTION_TAB[h]) document.getElementById(h).scrollIntoView();
   else document.querySelector('main').scrollTo(0, 0);
+  if (tab === 'find' && S) renderFind(); // its map is laid out by size, so only while it shows
 }
 window.addEventListener('hashchange', route);
 // Tapping the tab you're on goes back to its top.
@@ -415,6 +416,167 @@ function render() {
     () => confirm(`Delete "${c.title}"?`) && act(() => api.send('DELETE', `/api/countdowns/${c.id}`)))));
 
   renderPhotos();
+  renderFind();
+}
+
+// ---------- Find: where things are put away ----------
+// Search, then tap down from the house to a room to a drawer. Works offline too (from the saved copy).
+let findAt = store.get('kh-find-at');
+const findQ = document.getElementById('find-q');
+function renderFind() {
+  if (!S || document.getElementById('tab-find').hidden) return;
+  const stuff = S.stuff || [];
+  const fill = (id, values) => document.getElementById(id).replaceChildren(...[...new Set(values.filter(Boolean))].map((v) => el('option', { value: v })));
+  fill('stuff-rooms', stuff.map((i) => i.room));
+  fill('stuff-units', stuff.map((i) => i.unit));
+  fill('stuff-spots', stuff.map((i) => i.spot));
+  Stuff.render(document.getElementById('find-box'), {
+    items: stuff, photos: S.spotPhotos || {}, query: findQ.value, at: findAt,
+    go: (at) => { findAt = at; store.set('kh-find-at', at); renderFind(); document.querySelector('main').scrollTo(0, 0); },
+    open: editStuff, tools: spotTools,
+    emptyHint: 'Tap “+ Put away”, name a drawer, shelf or bin, and list what’s in it. You can paste a list from a Claude scan, too.',
+  });
+}
+findQ.addEventListener('input', renderFind);
+document.getElementById('find-add').addEventListener('click', () => addStuff());
+
+// Sends a change and reads the server's own error message.
+async function stuffSend(method, url, body) {
+  const r = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Something went wrong (${r.status}).`);
+  return j;
+}
+async function uploadSpotPhoto(place, file) {
+  const form = new FormData();
+  form.append('room', place.room); form.append('unit', place.unit || ''); form.append('spot', place.spot);
+  form.append('photo', file);
+  const r = await fetch('/api/spot-photo', { method: 'POST', body: form });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'The photo didn’t upload.');
+}
+const goToSpot = (p) => { findAt = { room: Stuff.norm(p.room), spot: Stuff.spotKey(p.room, p.unit, p.spot) }; store.set('kh-find-at', findAt); };
+const fieldLabel = (text, input, hint) => el('label', { class: 'f-label' }, el('b', {}, text, hint ? el('span', {}, ` ${hint}`) : null), input);
+function placeInputs(p = {}) {
+  return {
+    room: el('input', { value: p.room || '', list: 'stuff-rooms', maxlength: 40, placeholder: 'e.g. Kitchen', autocomplete: 'off' }),
+    unit: el('input', { value: p.unit || '', list: 'stuff-units', maxlength: 60, placeholder: 'e.g. Counter by the stove', autocomplete: 'off' }),
+    spot: el('input', { value: p.spot || '', list: 'stuff-spots', maxlength: 80, placeholder: 'e.g. Junk drawer', autocomplete: 'off' }),
+  };
+}
+const placeOf = (p) => ({ room: p.room.value.trim(), unit: p.unit.value.trim(), spot: p.spot.value.trim() });
+const placeRows = (p) => [el('div', { class: 'ev-row' }, fieldLabel('Room', p.room), fieldLabel('Furniture', p.unit, '(optional)')),
+  fieldLabel('Drawer, shelf or bin', p.spot)];
+// A pop-up form (the event editor's look). onSave throws an Error to show its message and keep the form open.
+function stuffDialog(title, fields, onSave, extra = []) {
+  const status = el('p', { class: 'ev-status', role: 'status' });
+  const dlg = el('dialog', { class: 'ev-dialog ev-edit', 'aria-label': title },
+    el('form', {}, el('h2', {}, title), ...fields, status,
+      el('div', { class: 'ev-actions' }, el('button', { class: 'ev-close' }, 'Save'),
+        el('button', { type: 'button', class: 'ghost', onclick: () => dlg.close() }, 'Cancel'), ...extra)));
+  dlg.querySelector('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    status.textContent = 'Saving…';
+    dlg.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    try {
+      await onSave();
+      dlg.close();
+      load(true);
+    } catch (err) {
+      status.textContent = offlineError(err) ? 'No connection to the Kitchen Hub. Try again on the home Wi-Fi.' : err.message;
+      dlg.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+    }
+  });
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  document.body.append(dlg);
+  dlg.showModal();
+  return dlg;
+}
+
+// Put things away: a spot and everything in it, typed, dictated or pasted from a Claude scan.
+function addStuff(at = {}) {
+  const p = placeInputs(at);
+  const list = el('textarea', { rows: 6, maxlength: 6000, 'aria-label': 'What’s in it',
+    placeholder: 'AA batteries, scissors, tape measure\n\nor one per line. Notes after a dash: AA batteries — about 8' });
+  const photo = el('input', { type: 'file', accept: 'image/*' });
+  // Pasting a scan that starts with "Kitchen › Counter › Junk drawer" fills in where.
+  list.addEventListener('input', () => {
+    const { where } = Stuff.parseList(list.value);
+    if (where && !p.room.value && !p.spot.value) { p.room.value = where.room; p.unit.value = where.unit; p.spot.value = where.spot; }
+  });
+  const dlg = stuffDialog(at.spot ? `Add to ${at.spot}` : 'Put things away', [
+    ...placeRows(p),
+    fieldLabel('What’s in it?', list, 'one per line, or separated by commas'),
+    el('p', { class: 'muted small' }, 'Tip: tap the microphone on your keyboard and say them, or paste a list from a Claude scan.'),
+    fieldLabel('Photo of the spot', photo, '(optional)'),
+  ], async () => {
+    const { where, items } = Stuff.parseList(list.value);
+    const place = placeOf(p);
+    if (!place.room && !place.spot && where) Object.assign(place, where);
+    if (!place.room || !place.spot) throw new Error('Fill in the room and the drawer, shelf or bin.');
+    if (!items.length) throw new Error('List at least one thing in it.');
+    await stuffSend('POST', '/api/stuff', { ...place, items });
+    goToSpot(place);
+    if (photo.files[0]) {
+      try { await uploadSpotPhoto(place, photo.files[0]); } catch (err) { alert(`The things were saved, but ${err.message.charAt(0).toLowerCase()}${err.message.slice(1)}`); }
+    }
+  });
+  (at.spot ? list : p.room).focus();
+  return dlg;
+}
+
+// Change, move or delete one thing.
+function editStuff(item) {
+  const name = el('input', { value: item.name, maxlength: 80, 'aria-label': 'What is it?', autocomplete: 'off' });
+  const notes = el('input', { value: item.notes || '', maxlength: 200, placeholder: 'e.g. blue tag, about 8', autocomplete: 'off' });
+  const p = placeInputs(item);
+  const del = el('button', { type: 'button', class: 'ghost danger' }, 'Delete');
+  const dlg = stuffDialog('Change item', [
+    fieldLabel('What is it?', name), fieldLabel('Notes', notes, '(optional)'), ...placeRows(p),
+    el('p', { class: 'muted small' }, `Put away ${Stuff.ago(item.updated)}. Change the spot if you moved it.`),
+  ], async () => {
+    if (!name.value.trim()) throw new Error('What is it?');
+    await stuffSend('PUT', `/api/stuff/${item.id}`, { name: name.value.trim(), notes: notes.value.trim(), ...placeOf(p) });
+  }, [del]);
+  // Two taps, so a brush against the screen can't delete it.
+  del.addEventListener('click', async () => {
+    if (!del.dataset.armed) {
+      del.dataset.armed = '1'; del.textContent = 'Really delete?';
+      setTimeout(() => { delete del.dataset.armed; del.textContent = 'Delete'; }, 4000);
+      return;
+    }
+    try { await stuffSend('DELETE', `/api/stuff/${item.id}`); dlg.close(); load(true); } catch (err) { alert(offlineError(err) ? 'No connection to the Kitchen Hub.' : err.message); }
+  });
+}
+
+// Under a spot: add more, a photo, rename or move the whole spot.
+function spotTools(s) {
+  const has = !!(S.spotPhotos || {})[s.key];
+  const label = el('span', {}, has ? 'Replace photo' : 'Add a photo');
+  const input = el('input', { type: 'file', accept: 'image/*', onchange: async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    label.textContent = 'Uploading…';
+    try { await uploadSpotPhoto(s, f); } catch (err) { alert(offlineError(err) ? 'No connection to the Kitchen Hub.' : err.message); }
+    load(true);
+  } });
+  return el('div', { class: 'spot-tools' },
+    el('button', { type: 'button', class: 'p-add', onclick: () => addStuff(s) }, '+ Add to this spot'),
+    el('label', { class: 'ghost-btn' }, input, label),
+    el('button', { type: 'button', class: 'ghost', onclick: () => renameSpot(s) }, 'Rename or move'),
+    has ? el('button', { type: 'button', class: 'ghost', onclick: () => confirm('Remove the photo of this spot?')
+      && act(() => stuffSend('POST', '/api/spot-photo/remove', { room: s.room, unit: s.unit, spot: s.spot })) }, 'Remove photo') : null);
+}
+function renameSpot(s) {
+  const p = placeInputs(s);
+  stuffDialog(`Rename or move ${s.spot}`, [...placeRows(p),
+    el('p', { class: 'muted small' }, `Everything in it (${Stuff.plural(s.items.length, 'thing')}) and its photo go along.`)], async () => {
+    const to = placeOf(p);
+    if (!to.room || !to.spot) throw new Error('Fill in the room and the drawer, shelf or bin.');
+    await stuffSend('PUT', '/api/spots', { from: { room: s.room, unit: s.unit, spot: s.spot }, to });
+    goToSpot(to);
+  });
 }
 
 // Photos and videos, newest first, as small server-made thumbnails. Only redrawn when the list

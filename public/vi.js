@@ -18,6 +18,8 @@ const VI_UI = {
   Week: 'Tuần',
   Calendar: 'Lịch',
   Watch: 'Xem',
+  Find: 'Tìm',
+  'Where is it?': 'Để ở đâu?',
   Photos: 'Hình ảnh',
   More: 'Thêm',
 };
