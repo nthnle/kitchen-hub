@@ -238,7 +238,12 @@ function wxKind(code, night) {
   if (code >= 51) return 'rain';
   return 'cloud';
 }
-const WX_WORD = (code) => ({ sun: 'Sunny', moon: 'Clear', partly: 'Partly cloudy', cloud: 'Cloudy', rain: 'Rain', storm: 'Storms', snow: 'Snow', fog: 'Foggy' })[wxKind(code)];
+// "Sunny", or "Sunny (Nắng)" when Vietnamese is on (vi.js).
+const WX_WORD = (code) => {
+  const k = wxKind(code);
+  const en = { sun: 'Sunny', moon: 'Clear', partly: 'Partly cloudy', cloud: 'Cloudy', rain: 'Rain', storm: 'Storms', snow: 'Snow', fog: 'Foggy' }[k];
+  return typeof BILINGUAL !== 'undefined' && BILINGUAL && VI_WX[k] ? `${en} (${VI_WX[k]})` : en;
+};
 
 // ---------- calendar helpers ----------
 // Events on a given day from the latest state (S), all-day ones first.

@@ -266,7 +266,7 @@ function choresCard() {
         el('span', { class: 'ring-text' }, el('b', {}, p.name), el('span', { class: 'muted' }, p.done === p.total ? 'All done' : `${p.done} of ${p.total} done`)),
         p.everyone ? null : el('span', { class: 'stars' }, `★ ${p.stars}`)),
       p.left.map((c) => el('button', { class: 'mini-chore', onclick: () => toggleChore(c) },
-        el('span', { class: 'mini-check' }), el('span', {}, c.title, lateTag(c)))),
+        el('span', { class: 'mini-check' }), el('span', {}, choreNodes(c.title), lateTag(c)))),
       el('button', { class: 'mini-more', hidden: true, onclick: () => showView('chores') }))));
 }
 // Hide chores (from whoever has the most showing) until the Home column fits, adding "+N more".
@@ -357,6 +357,16 @@ function rainOutlook(d) {
   const word = peak.p >= 60 ? 'likely' : 'possible';
   if (first.t <= d) return `Rain ${word} now · ${peak.p}% at ${fmtHour(peak.t)}`;
   return `Rain ${word} from ${fmtHour(first.t)} · up to ${peak.p}%`;
+}
+// The same in Vietnamese: "Có thể mưa từ 9 giờ tối".
+function viRainOutlook(d) {
+  const left = hourlyFrom(d);
+  if (!left.length) return '';
+  const peak = left.reduce((a, b) => (b.p > a.p ? b : a));
+  if (peak.p < RAIN_MIN) return 'Hôm nay không mưa';
+  const first = left.find((h) => h.p >= RAIN_MIN);
+  const word = peak.p >= 60 ? 'Chắc sẽ mưa' : 'Có thể mưa';
+  return first.t <= d ? `${word} bây giờ` : `${word} từ ${viHour(first.t)}`;
 }
 // Plain-language tips from today's forecast, e.g. "Rain likely from 2 PM — pack umbrellas".
 function weatherAdvice(d, mode) {
@@ -453,7 +463,7 @@ function weekStrip(d) {
     const evs = eventsOn(day);
     return el('button', { class: `strip-day${i === 0 ? ' is-today' : ''}`, onclick: () => showView('calendar') },
       el('div', { class: 'strip-head' },
-        el('span', {}, DAY_NAMES[day.getDay()], ' ', el('b', {}, day.getDate())),
+        el('span', {}, DAY_NAMES[day.getDay()], ' ', el('b', {}, day.getDate()), viDay(day.getDay())),
         f ? el('span', { class: 'strip-wx' }, icon(wxKind(f.code)), el('b', {}, `${f.hi}°`), el('span', { class: 'muted' }, `${f.lo}°`)) : null),
       el('span', { class: 'strip-sum' }, evs.length ? evs.slice(0, 2).map((e) => e.title).join(' · ') : 'Nothing planned'));
   }));
@@ -478,7 +488,7 @@ function choreBoard() {
         ordered.map((c) => {
           const done = S.doneToday.includes(c.id);
           return el('button', { class: `board-chore${done ? ' done' : ''}`, onclick: () => toggleChore(c) },
-            el('span', { class: 'board-check' }, done ? icon('check') : null), el('span', {}, c.title, lateTag(c)));
+            el('span', { class: 'board-check' }, done ? icon('check') : null), el('span', {}, choreNodes(c.title), lateTag(c)));
         }));
     })));
 }
@@ -499,7 +509,7 @@ function todayCard(d) {
 // "Friday" over "December 4", with the Vietnamese date under them when it's on.
 function headDate(d) {
   return el('div', {}, el('div', { class: 'h-dayname' }, d.toLocaleDateString([], { weekday: 'long' })),
-    el('div', { class: 'h-sub h-subrow' }, d.toLocaleDateString([], { month: 'long', day: 'numeric' }), holidayIcon(d), holidayChip(d)),
+    el('div', { class: 'h-sub h-subrow' }, d.toLocaleDateString([], { month: 'long', day: 'numeric' }), holidayIcon(d), holidayNow(d) && !holidayChip(d) ? viHolidayName(holidayNow(d)) : null, holidayChip(d)),
     BILINGUAL ? el('div', { class: 'vi h-vi', lang: 'vi' }, viDate(d)) : null);
 }
 function homeDay(d) {
@@ -545,7 +555,7 @@ function homeMorning(d) {
   const c = wx && wx.cur;
   return el('div', { class: 'home-morning' },
     el('div', { class: 'col' },
-      el('div', { class: 'greet' }, greetLine(d, 'Good morning'), bigClock(d, 'clock-xl'), el('span', { class: 'h-sub' }, fmtLongDate(d), holidayIcon(d))),
+      el('div', { class: 'greet' }, greetLine(d, 'Good morning'), bigClock(d, 'clock-xl'), el('span', { class: 'h-sub' }, fmtLongDate(d), holidayIcon(d), BILINGUAL ? el('span', { class: 'vi', lang: 'vi' }, viDate(d)) : null)),
       el('section', { class: 'card-w wx-card' },
         c ? el('div', { class: 'wx-now' }, icon(wxKind(c.weather_code), 'wx-big'),
           el('div', {}, el('div', { class: 'wx-temp-l' }, `${Math.round(c.temperature_2m)}°`),
@@ -577,7 +587,7 @@ function homeEvening(d) {
   return el('div', { class: 'home-evening' },
     el('header', { class: 'h-head' },
       el('div', {}, greetLine(d, 'Good evening'),
-        el('div', { class: 'h-clockline' }, bigClock(d, 'clock-l'), el('span', { class: 'h-sub' }, fmtLongDate(d), holidayIcon(d)))),
+        el('div', { class: 'h-clockline' }, bigClock(d, 'clock-l'), el('span', { class: 'h-sub' }, fmtLongDate(d), holidayIcon(d), BILINGUAL ? el('span', { class: 'vi', lang: 'vi' }, viDate(d)) : null))),
       wx ? el('div', { class: 'pill-wx' }, icon(wxKind(wx.cur.weather_code, isDusk(d))),
         el('div', {}, el('b', {}, `${Math.round(wx.cur.temperature_2m)}°`), lowTonight != null ? el('span', { class: 'muted' }, `low of ${lowTonight}° tonight`) : null,
           el('span', { class: 'muted' }, nextSun(d)))) : null),
@@ -585,7 +595,7 @@ function homeEvening(d) {
       el('section', { class: 'card-w' }, el('h2', {}, bi('Before bed')),
         todays.length ? el('div', { class: 'card-scroll bed-list' }, todays.map((ch) => el('button', { class: 'bed-row', onclick: () => toggleChore(ch) },
           el('span', { class: 'avatar sm', style: `--c:${personColor(S.people, ch.person)}` }, (ch.person || '★')[0]),
-          el('span', { class: 'bed-text' }, el('b', {}, ch.title, lateTag(ch)), el('span', { class: 'muted' }, ch.person || 'Everyone')),
+          el('span', { class: 'bed-text' }, el('b', {}, choreNodes(ch.title), lateTag(ch)), el('span', { class: 'muted' }, ch.person || 'Everyone')),
           el('span', { class: 'bed-check' }))))
           : el('p', { class: 'all-done' }, 'All of today’s chores are done'),
         Object.keys(starsToday).length ? el('div', { class: 'stars-today' }, el('span', { class: 'muted' }, 'Stars earned today'),
@@ -636,14 +646,18 @@ function holidayNow(d) { return S && S.holidayDecor !== false ? holidayOn(d) : n
 // "Happy Thanksgiving" next to the date on the day itself.
 function holidayChip(d) {
   const h = holidayNow(d);
-  return h && h.greet ? el('span', { class: 'holiday-chip', lang: h.greetingLang, style: `--hc:${h.color}` }, h.greeting) : null;
+  if (!h || !h.greet) return null;
+  const vi = viHolidayGreeting(h);
+  return el('span', { class: 'holiday-chip', lang: h.greetingLang, style: `--hc:${h.color}` }, h.greeting,
+    vi ? el('span', { class: 'vi vi-item', lang: 'vi' }, vi) : null);
 }
 // Mornings and evenings say the holiday greeting instead of "Good morning".
 function greetLine(d, normal) {
   const h = holidayNow(d);
   if (!h || !h.greet) return el('span', { class: 'greet-hi' }, bi(normal));
   return el('span', { class: 'greet-hi holiday-greet', style: `--hc:${h.color}` },
-    el('span', { lang: h.greetingLang }, h.greeting), h.sub ? el('span', { class: 'holiday-sub' }, h.sub) : null);
+    el('span', { lang: h.greetingLang }, h.greeting), h.sub ? el('span', { class: 'holiday-sub' }, h.sub) : null,
+    viHolidayGreeting(h) ? el('span', { class: 'vi', lang: 'vi' }, viHolidayGreeting(h)) : null);
 }
 // New Year's Eve on the night screen: "18 minutes until 2027" above the clock, then "Happy New Year!" after midnight.
 function nyeLine(d, where) {
@@ -709,7 +723,8 @@ function headWeather(d, outlook) {
   if (!wx) return null;
   return el('div', { class: 'h-wx' }, icon(wxKind(wx.cur.weather_code, isDusk(d)), 'wx-mid'),
     el('div', {}, el('div', { class: 'h-wx-t' }, `${Math.round(wx.cur.temperature_2m)}°`),
-      el('div', { class: 'muted' }, [`H ${Math.round(wx.daily.temperature_2m_max[0])}° L ${Math.round(wx.daily.temperature_2m_min[0])}°`, outlook, nextSun(d)].filter(Boolean).join(' · '))));
+      el('div', { class: 'muted' }, [`H ${Math.round(wx.daily.temperature_2m_max[0])}° L ${Math.round(wx.daily.temperature_2m_min[0])}°`, outlook, nextSun(d)].filter(Boolean).join(' · ')),
+      BILINGUAL ? el('div', { class: 'vi', lang: 'vi' }, [VI_WX[wxKind(wx.cur.weather_code, isDusk(d))], viRainOutlook(d)].filter(Boolean).join(' · ')) : null));
 }
 let lastHomeKey = '';
 function renderHome(force = true) {
@@ -758,7 +773,7 @@ function renderCalendar() {
   for (let i = 0; i < 7; i++) {
     const d = addDays(today, i);
     week.append(el('div', { class: `day${i === 0 ? ' is-today' : ''}` },
-      el('div', { class: 'day-head' }, el('span', {}, DAY_NAMES[d.getDay()]), el('b', {}, d.getDate())),
+      el('div', { class: 'day-head' }, el('span', {}, DAY_NAMES[d.getDay()], viDay(d.getDay())), el('b', {}, d.getDate())),
       dayWeather(d),
       el('div', { class: 'day-events' }, eventsOn(d).map((e) => eventChip(e)))));
   }
@@ -808,7 +823,7 @@ function renderChores() {
     const isMine = (c) => (name ? c.person === name : !names.includes(c.person) || !c.person);
     const mine = todays.filter(isMine);
     const later = tomorrows.filter(isMine).map((c) => el('div', { class: 'chore later' },
-      el('span', { class: 'check' }), el('span', {}, c.title, el('span', { class: 'late-tag' }, 'tomorrow'))));
+      el('span', { class: 'check' }), el('span', {}, choreNodes(c.title), el('span', { class: 'late-tag' }, 'tomorrow'))));
     const color = name ? personColor(S.people, name) : '#8C8174';
     const doneCount = mine.filter((c) => S.doneToday.includes(c.id)).length;
     return el('div', { class: 'chore-col', style: `--c:${color}` },
@@ -818,7 +833,7 @@ function renderChores() {
       mine.length ? mine.map((c) => {
         const done = S.doneToday.includes(c.id);
         return el('button', { class: `chore${done ? ' done' : ''}`, onclick: () => toggleChore(c) },
-          el('span', { class: 'check' }, done ? icon('check') : null), el('span', {}, c.title, lateTag(c)));
+          el('span', { class: 'check' }, done ? icon('check') : null), el('span', {}, choreNodes(c.title), lateTag(c)));
       }) : el('p', { class: 'empty' }, 'No chores today'), later);
   }));
   if (!S.chores.length) box.replaceChildren(el('p', { class: 'empty big' }, 'No chores yet. Add some from your phone.'));

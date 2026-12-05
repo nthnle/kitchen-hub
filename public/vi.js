@@ -118,7 +118,10 @@ function viWord(text) {
   for (const k of [t, t.replace(/ies$/, 'y'), t.replace(/(oes|ches|shes|sses|xes)$/, (m) => m.slice(0, -2)), t.replace(/s$/, '')]) {
     if (VI_WORDS[k]) return cap(VI_WORDS[k]);
   }
-  return null;
+  // "Guava juice" → "Nước ép ổi", for any fruit on the list.
+  const juice = t.match(/^(.+) juice$/);
+  const fruit = juice && viWord(juice[1]);
+  return fruit ? `Nước ép ${fruit.toLowerCase()}` : null;
 }
 // An item's name with its Vietnamese beside it, for lists.
 function itemNodes(text) {
@@ -129,4 +132,57 @@ function itemNodes(text) {
 function itemText(text) {
   const v = BILINGUAL && viWord(text);
   return v ? `${text} (${v})` : text;
+}
+
+// Common chores, matched on the whole name (lowercase, without "the", "your" or a trailing "!").
+const VI_CHORES = {
+  'make bed': 'Dọn giường', 'make my bed': 'Dọn giường', 'brush teeth': 'Đánh răng', 'take a bath': 'Tắm', bath: 'Tắm',
+  'take a shower': 'Tắm', shower: 'Tắm', 'get dressed': 'Thay đồ', 'comb hair': 'Chải tóc', 'wash hands': 'Rửa tay',
+  homework: 'Làm bài tập', 'do homework': 'Làm bài tập', reading: 'Đọc sách', read: 'Đọc sách', 'read a book': 'Đọc sách',
+  'practice piano': 'Tập đàn piano', piano: 'Tập đàn piano', 'pack backpack': 'Soạn cặp', 'pack bag': 'Soạn cặp',
+  'pack lunch': 'Chuẩn bị đồ ăn trưa', 'clean room': 'Dọn phòng', 'clean up room': 'Dọn phòng', 'tidy room': 'Dọn phòng',
+  'pick up toys': 'Dọn đồ chơi', 'put away toys': 'Cất đồ chơi', 'clean up toys': 'Dọn đồ chơi',
+  'set table': 'Dọn bàn ăn', 'clear table': 'Dọn bàn sau khi ăn', 'wipe table': 'Lau bàn', 'do dishes': 'Rửa chén',
+  'wash dishes': 'Rửa chén', dishes: 'Rửa chén', 'load dishwasher': 'Xếp chén vào máy', 'unload dishwasher': 'Lấy chén ra khỏi máy',
+  'empty dishwasher': 'Lấy chén ra khỏi máy', 'take out trash': 'Đổ rác', 'take out garbage': 'Đổ rác', trash: 'Đổ rác',
+  'take out recycling': 'Đổ rác tái chế', recycling: 'Đổ rác tái chế', 'trash cans out': 'Đem thùng rác ra', 'bring in trash cans': 'Đem thùng rác vào',
+  laundry: 'Giặt đồ', 'do laundry': 'Giặt đồ', 'fold laundry': 'Xếp quần áo', 'fold clothes': 'Xếp quần áo',
+  'put away laundry': 'Cất quần áo', 'put away clothes': 'Cất quần áo', 'dirty clothes in hamper': 'Bỏ đồ dơ vào giỏ',
+  vacuum: 'Hút bụi', vacuuming: 'Hút bụi', sweep: 'Quét nhà', 'sweep floor': 'Quét nhà', mop: 'Lau nhà', 'mop floor': 'Lau nhà',
+  dust: 'Lau bụi', dusting: 'Lau bụi', 'clean bathroom': 'Dọn nhà tắm', 'clean toilet': 'Chùi bồn cầu', 'clean kitchen': 'Dọn bếp',
+  'water plants': 'Tưới cây', 'water the garden': 'Tưới vườn', 'water garden': 'Tưới vườn', 'mow lawn': 'Cắt cỏ', 'mow grass': 'Cắt cỏ',
+  'rake leaves': 'Cào lá', 'feed dog': 'Cho chó ăn', 'feed cat': 'Cho mèo ăn', 'feed fish': 'Cho cá ăn', 'feed pets': 'Cho thú cưng ăn',
+  'walk dog': 'Dắt chó đi dạo', 'clean litter box': 'Dọn cát cho mèo', 'get mail': 'Lấy thư', 'check mail': 'Lấy thư',
+  'make lunch': 'Nấu bữa trưa', 'make dinner': 'Nấu bữa tối', 'cook dinner': 'Nấu bữa tối', groceries: 'Đi chợ',
+  'grocery shopping': 'Đi chợ', 'wash car': 'Rửa xe', 'change sheets': 'Thay ga giường', 'take vitamins': 'Uống vitamin',
+  'take medicine': 'Uống thuốc', 'go to bed': 'Đi ngủ', bedtime: 'Đi ngủ', 'say thank you': 'Nói cảm ơn', 'help cook': 'Phụ nấu ăn',
+};
+function viChore(text) {
+  const t = String(text).toLowerCase().normalize('NFC').replace(/[!.]+$/, '').replace(/\b(the|your|my)\s+/g, '').replace(/\s+/g, ' ').trim();
+  return VI_CHORES[t] || VI_CHORES[t.replace(/s$/, '')] || null;
+}
+const choreNodes = (text) => {
+  const v = BILINGUAL && viChore(text);
+  return v ? [text, el('span', { class: 'vi vi-item', lang: 'vi' }, v)] : text;
+};
+
+// Weekdays as Vietnamese calendars write them: CN, T2 … T7.
+const VI_DAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+const viDay = (i) => (BILINGUAL ? el('span', { class: 'vi vi-item', lang: 'vi' }, VI_DAYS[i]) : null);
+
+// Holidays (by the kind in holidays.js): their name, and the greeting on the day.
+const VI_HOLIDAYS = {
+  newyear: ['Năm Mới', 'Chúc Mừng Năm Mới'], lunar: ['Tết', null], valentine: ['Lễ Tình Nhân', 'Chúc Mừng Lễ Tình Nhân'],
+  easter: ['Lễ Phục Sinh', 'Chúc Mừng Lễ Phục Sinh'], july4: ['Ngày Độc Lập', 'Chúc Mừng Ngày Độc Lập'],
+  halloween: ['Halloween', 'Chúc Mừng Halloween'], autumn: ['Lễ Tạ Ơn', 'Chúc Mừng Lễ Tạ Ơn'], christmas: ['Giáng Sinh', 'Chúc Mừng Giáng Sinh'],
+};
+const viHolidayName = (h) => (BILINGUAL && h && VI_HOLIDAYS[h.kind] ? el('span', { class: 'vi vi-item', lang: 'vi' }, VI_HOLIDAYS[h.kind][0]) : null);
+const viHolidayGreeting = (h) => (BILINGUAL && h && VI_HOLIDAYS[h.kind] && VI_HOLIDAYS[h.kind][1]) || null;
+
+// Weather words, by the kind wxKind() gives.
+const VI_WX = { sun: 'Nắng', moon: 'Trời quang', partly: 'Có mây', cloud: 'Nhiều mây', rain: 'Mưa', storm: 'Giông bão', snow: 'Tuyết', fog: 'Sương mù' };
+// "9 giờ tối"
+function viHour(d) {
+  const h = d.getHours();
+  return `${h % 12 || 12} giờ ${h < 11 ? 'sáng' : h < 13 ? 'trưa' : h < 18 ? 'chiều' : 'tối'}`;
 }

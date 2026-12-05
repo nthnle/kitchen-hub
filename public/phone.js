@@ -283,14 +283,14 @@ function renderChores() {
   const t = document.getElementById('chores-today');
   t.replaceChildren(...rows.map(({ c, g, done: isDone }) => checkItem(c.title, isDone,
     () => act(() => api.send('POST', `/api/chores/${c.id}/toggle`)),
-    [choreWho === 'All' ? g.name : '', isDone ? '' : lateLabel(c)].filter(Boolean).join(' · '), g.color)));
+    [choreWho === 'All' ? g.name : '', isDone ? '' : lateLabel(c)].filter(Boolean).join(' · '), g.color, undefined, choreNodes(c.title))));
   if (!rows.length) t.replaceChildren(el('p', { class: 'empty' }, 'Nothing today.'));
   // One-time chores for tomorrow, grayed out, so you can see they were added.
   const names = S.people.map((p) => p.name);
   t.append(...choresForTomorrow(S.chores, d).filter((c) => choreWho === 'All' || (names.includes(c.person) ? c.person : 'Everyone') === choreWho)
     .map((c) => el('li', {}, el('div', { class: 'chore later', style: `--c:${personColor(S.people, c.person) || '#8C8174'}` },
       el('span', { class: 'check' }),
-      el('span', {}, c.title, el('span', { class: 'muted small' }, ` · ${[choreWho === 'All' && names.includes(c.person) ? c.person : '', 'tomorrow'].filter(Boolean).join(' · ')}`))))));
+      el('span', {}, choreNodes(c.title), el('span', { class: 'muted small' }, ` · ${[choreWho === 'All' && names.includes(c.person) ? c.person : '', 'tomorrow'].filter(Boolean).join(' · ')}`))))));
   const stars = S.people.map((p) => [p.name, S.stars[p.name] || 0]).sort((a, b) => b[1] - a[1]);
   document.getElementById('chore-stars').textContent = stars.length ? `★ This week: ${stars.map(([n, s]) => `${n} ${s}`).join(' · ')}` : '';
 }
