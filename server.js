@@ -777,9 +777,19 @@ const slidePath = (name) => path.join(SLIDE_DIR, `${name.replace(/\.[^.]+$/, '')
 const slideReady = (name) => fs.existsSync(slidePath(name));
 const convertFailed = new Set(); // couldn't be converted; the slideshow uses the original instead
 let converting = null;
-function runFfmpeg(args, wantStdout) {
+let convertProc = null; // so deleting the video being converted can stop ffmpeg, which keeps it locked
+// Photos and videos waiting to be deleted. Windows won't delete a file another program has open: ffmpeg
+// making a video's slideshow copy (minutes for a long video) or a photo being read for its thumbnail or
+// faces. So a deleted one disappears from the lists right away, and the file goes as soon as it's free,
+// even after a restart.
+const PHOTO_DELETING = path.join(DATA_DIR, 'photo-deleting.json');
+const deleting = new Set();
+try { for (const n of JSON.parse(fs.readFileSync(PHOTO_DELETING, 'utf8'))) deleting.add(n); } catch { /* none waiting */ }
+const saveDeleting = () => fs.writeFileSync(PHOTO_DELETING, JSON.stringify([...deleting]));
+function runFfmpeg(args, wantStdout, isConversion) {
   return new Promise((resolve, reject) => {
     const p = spawn(ffmpeg, ['-hide_banner', '-loglevel', 'error', ...args], { windowsHide: true });
+    if (isConversion) { convertProc = p; p.on('close', () => { convertProc = null; }); }
     try { os.setPriority(p.pid, os.constants.priority.PRIORITY_LOW); } catch { /* not allowed; fine */ }
     const out = [], err = [];
     p.stdout.on('data', (d) => wantStdout && out.push(d));
@@ -798,7 +808,7 @@ async function convertNext() {
     await runFfmpeg(['-y', '-i', src, '-map', '0:v:0', '-map', '0:a:0?',
       '-vf', "scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,fps=30,format=yuv420p",
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-profile:v', 'high', '-level', '4.1',
-      '-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-movflags', '+faststart', '-threads', '2', tmp]);
+      '-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-movflags', '+faststart', '-threads', '2', tmp], false, true);
     if (!fs.existsSync(src)) throw new Error('deleted while converting');
     fs.renameSync(tmp, out);
     // A thumbnail for the phone page's grid, from the new copy, if it doesn't have one yet.
@@ -808,7 +818,7 @@ async function convertNext() {
     }
   } catch (e) {
     fs.rmSync(tmp, { force: true });
-    if (fs.existsSync(src)) { convertFailed.add(name); console.warn(`Couldn't convert ${name} for the slideshow: ${e.message}`); }
+    if (fs.existsSync(src) && !deleting.has(name)) { convertFailed.add(name); console.warn(`Couldn't convert ${name} for the slideshow: ${e.message}`); }
   }
   converting = null;
   version++;
@@ -1013,19 +1023,31 @@ app.post('/api/photos', receiveUpload, async (req, res) => {
     for (const p of Object.values(posters)) fs.rmSync(p.path, { force: true });
   }
 });
+// Deleting: see the deleting set above.
+function finishDeleting(name) {
+  const files = [path.join(PHOTO_DIR, name), thumbPath(name), ...(VIDEO_EXT.test(name) ? [slidePath(name)] : [])];
+  return Promise.all(files.map((f) => fs.promises.rm(f, { force: true, maxRetries: 5, retryDelay: 200 }).then(() => true, () => false)))
+    .then((done) => {
+      if (done.every(Boolean)) { deleting.delete(name); saveDeleting(); }
+      else console.warn(`${name} is in use; it will be deleted when it's free.`);
+    });
+}
+function retryDeleting() { for (const name of deleting) finishDeleting(name); }
 app.delete('/api/photos/:name', (req, res) => {
   const name = path.basename(req.params.name);
-  fs.rmSync(thumbPath(name), { force: true });
-  if (VIDEO_EXT.test(name)) fs.rmSync(slidePath(name), { force: true });
-  fs.rm(path.join(PHOTO_DIR, name), { force: true }, () => {
-    delete photoIndex[name];
-    savePhotoIndex();
-    version++;
-    res.json({ ok: true });
-  });
+  deleting.add(name);
+  saveDeleting();
+  if (converting === name && convertProc) convertProc.kill();
+  delete photoIndex[name];
+  savePhotoIndex();
+  version++;
+  res.json({ ok: true });
+  finishDeleting(name);
 });
+retryDeleting();
+setInterval(retryDeleting, 60 * 1000);
 // Newest first (uploads are named by the time they were added).
-function listMedia(pattern) { return fs.readdirSync(PHOTO_DIR).filter((f) => pattern.test(f)).sort().reverse(); }
+function listMedia(pattern) { return fs.readdirSync(PHOTO_DIR).filter((f) => pattern.test(f) && !deleting.has(f)).sort().reverse(); }
 function listPhotos() { return listMedia(PHOTO_EXT); }
 function listVideos() { return listMedia(VIDEO_EXT); }
 
