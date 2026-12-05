@@ -506,11 +506,20 @@ function todayCard(d) {
       agendaList(d, shown),
       next.length > shown.length ? el('button', { class: 'ag-more', onclick: () => showView('calendar') }, `+${next.length - shown.length} more`) : null) : null);
 }
+// "Thứ Sáu, ngày 4 tháng 12", plus "Còn 21 ngày nữa là Giáng Sinh" (21 days until Christmas) while its
+// decorations are up. On the day itself the greeting says it instead.
+function viDateLine(d) {
+  const h = holidayNow(d);
+  const name = h && VI_HOLIDAYS[h.kind] && VI_HOLIDAYS[h.kind][0];
+  const days = name ? Math.round((new Date(h.date.getFullYear(), h.date.getMonth(), h.date.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5) : 0;
+  if (days <= 0) return viDate(d);
+  return `${viDate(d)} · ${days === 1 ? `Ngày mai là ${name}` : `Còn ${days} ngày nữa là ${name}`}`;
+}
 // "Friday" over "December 4", with the Vietnamese date under them when it's on.
 function headDate(d) {
   return el('div', {}, el('div', { class: 'h-dayname' }, d.toLocaleDateString([], { weekday: 'long' })),
-    el('div', { class: 'h-sub h-subrow' }, d.toLocaleDateString([], { month: 'long', day: 'numeric' }), holidayIcon(d), holidayNow(d) && !holidayChip(d) ? viHolidayName(holidayNow(d)) : null, holidayChip(d)),
-    BILINGUAL ? el('div', { class: 'vi h-vi', lang: 'vi' }, viDate(d)) : null);
+    el('div', { class: 'h-sub h-subrow' }, d.toLocaleDateString([], { month: 'long', day: 'numeric' }), holidayIcon(d), holidayChip(d)),
+    BILINGUAL ? el('div', { class: 'vi h-vi', lang: 'vi' }, viDateLine(d)) : null);
 }
 function homeDay(d) {
   const out = rainOutlook(d);
@@ -555,7 +564,7 @@ function homeMorning(d) {
   const c = wx && wx.cur;
   return el('div', { class: 'home-morning' },
     el('div', { class: 'col' },
-      el('div', { class: 'greet' }, greetLine(d, 'Good morning'), bigClock(d, 'clock-xl'), el('span', { class: 'h-sub' }, fmtLongDate(d), holidayIcon(d), BILINGUAL ? el('span', { class: 'vi', lang: 'vi' }, viDate(d)) : null)),
+      el('div', { class: 'greet' }, greetLine(d, 'Good morning'), bigClock(d, 'clock-xl'), el('span', { class: 'h-sub' }, fmtLongDate(d), holidayIcon(d), BILINGUAL ? el('span', { class: 'vi', lang: 'vi' }, viDateLine(d)) : null)),
       el('section', { class: 'card-w wx-card' },
         c ? el('div', { class: 'wx-now' }, icon(wxKind(c.weather_code), 'wx-big'),
           el('div', {}, el('div', { class: 'wx-temp-l' }, `${Math.round(c.temperature_2m)}°`),
@@ -587,7 +596,7 @@ function homeEvening(d) {
   return el('div', { class: 'home-evening' },
     el('header', { class: 'h-head' },
       el('div', {}, greetLine(d, 'Good evening'),
-        el('div', { class: 'h-clockline' }, bigClock(d, 'clock-l'), el('span', { class: 'h-sub' }, fmtLongDate(d), holidayIcon(d), BILINGUAL ? el('span', { class: 'vi', lang: 'vi' }, viDate(d)) : null))),
+        el('div', { class: 'h-clockline' }, bigClock(d, 'clock-l'), el('span', { class: 'h-sub' }, fmtLongDate(d), holidayIcon(d), BILINGUAL ? el('span', { class: 'vi', lang: 'vi' }, viDateLine(d)) : null))),
       wx ? el('div', { class: 'pill-wx' }, icon(wxKind(wx.cur.weather_code, isDusk(d))),
         el('div', {}, el('b', {}, `${Math.round(wx.cur.temperature_2m)}°`), lowTonight != null ? el('span', { class: 'muted' }, `low of ${lowTonight}° tonight`) : null,
           el('span', { class: 'muted' }, nextSun(d)))) : null),

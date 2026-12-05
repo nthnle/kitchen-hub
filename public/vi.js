@@ -170,13 +170,12 @@ const choreNodes = (text) => {
 const VI_DAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 const viDay = (i) => (BILINGUAL ? el('span', { class: 'vi vi-item', lang: 'vi' }, VI_DAYS[i]) : null);
 
-// Holidays (by the kind in holidays.js): their name, and the greeting on the day.
+// Holidays (by the kind in holidays.js): their name, for the countdown under the date, and the greeting on the day.
 const VI_HOLIDAYS = {
   newyear: ['Năm Mới', 'Chúc Mừng Năm Mới'], lunar: ['Tết', null], valentine: ['Lễ Tình Nhân', 'Chúc Mừng Lễ Tình Nhân'],
   easter: ['Lễ Phục Sinh', 'Chúc Mừng Lễ Phục Sinh'], july4: ['Ngày Độc Lập', 'Chúc Mừng Ngày Độc Lập'],
   halloween: ['Halloween', 'Chúc Mừng Halloween'], autumn: ['Lễ Tạ Ơn', 'Chúc Mừng Lễ Tạ Ơn'], christmas: ['Giáng Sinh', 'Chúc Mừng Giáng Sinh'],
 };
-const viHolidayName = (h) => (BILINGUAL && h && VI_HOLIDAYS[h.kind] ? el('span', { class: 'vi vi-item', lang: 'vi' }, VI_HOLIDAYS[h.kind][0]) : null);
 const viHolidayGreeting = (h) => (BILINGUAL && h && VI_HOLIDAYS[h.kind] && VI_HOLIDAYS[h.kind][1]) || null;
 
 // Weather words, by the kind wxKind() gives.
