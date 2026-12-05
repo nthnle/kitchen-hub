@@ -824,3 +824,4 @@ body:not(.bilingual) .vi { display: none; }
 /* Phone page → More → Settings */
 .settings h3 { margin: 0.7rem 0 0; font-size: 0.95rem; color: var(--ink2); }
 .set-row { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.95rem; }
+.h-vi { font-size: 1em; margin-top: 0.15em; }

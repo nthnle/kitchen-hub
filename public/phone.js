@@ -176,7 +176,8 @@ function ringSvg(color, frac, label) {
 function renderToday() {
   const d = new Date();
   const h = d.getHours();
-  document.getElementById('today-date').textContent = d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+  document.getElementById('today-date').replaceChildren(d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }),
+    BILINGUAL ? el('span', { class: 'vi', lang: 'vi' }, viDate(d)) : '');
   document.getElementById('today-greet').replaceChildren(...[bi(h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening')].flat());
   const t = dayWx(d);
   document.getElementById('today-wx').replaceChildren(...(wx ? [icon(wxKind(wx.code, h < 6 || h >= 18)), el('b', {}, `${wx.temp}°`)] : []));

@@ -496,14 +496,19 @@ function todayCard(d) {
       agendaList(d, shown),
       next.length > shown.length ? el('button', { class: 'ag-more', onclick: () => showView('calendar') }, `+${next.length - shown.length} more`) : null) : null);
 }
+// "Friday" over "December 4", with the Vietnamese date under them when it's on.
+function headDate(d) {
+  return el('div', {}, el('div', { class: 'h-dayname' }, d.toLocaleDateString([], { weekday: 'long' })),
+    el('div', { class: 'h-sub h-subrow' }, d.toLocaleDateString([], { month: 'long', day: 'numeric' }), holidayIcon(d), holidayChip(d)),
+    BILINGUAL ? el('div', { class: 'vi h-vi', lang: 'vi' }, viDate(d)) : null);
+}
 function homeDay(d) {
   const out = rainOutlook(d);
   const banner = departureBanner('day');
   if (quietDay(d)) {
     return el('div', { class: 'home-day' },
       el('header', { class: 'h-head' },
-        el('div', {}, el('div', { class: 'h-dayname' }, d.toLocaleDateString([], { weekday: 'long' })),
-          el('div', { class: 'h-sub h-subrow' }, d.toLocaleDateString([], { month: 'long', day: 'numeric' }), holidayIcon(d), holidayChip(d))),
+        headDate(d),
         el('div', { class: 'h-right' }, headWeather(d, out), bigClock(d, 'clock-m'))),
       banner,
       el('div', { class: 'day-grid' }, choreBoard(),
@@ -513,8 +518,7 @@ function homeDay(d) {
   const { allDay, body } = timeline(d);
   return el('div', { class: 'home-day' },
     el('header', { class: 'h-head' },
-      el('div', {}, el('div', { class: 'h-dayname' }, d.toLocaleDateString([], { weekday: 'long' })),
-        el('div', { class: 'h-sub h-subrow' }, d.toLocaleDateString([], { month: 'long', day: 'numeric' }), holidayIcon(d), holidayChip(d))),
+      headDate(d),
       el('div', { class: 'h-right' }, headWeather(d, out), bigClock(d, 'clock-m'))),
     banner,
     el('div', { class: 'day-grid' },

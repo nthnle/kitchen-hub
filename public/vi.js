@@ -105,6 +105,9 @@ function bi(en, vi = VI_UI[en]) {
 const biTomorrow = (d) => bi(`Tomorrow · ${d.toLocaleDateString([], { weekday: 'long' })}`,
   `Ngày mai · ${d.toLocaleDateString('vi-VN', { weekday: 'long' })}`);
 
+// "Thứ Sáu, ngày 4 tháng 12"
+const viDate = (d) => `${d.toLocaleDateString('vi-VN', { weekday: 'long' })}, ngày ${d.getDate()} tháng ${d.getMonth() + 1}`;
+
 // The Vietnamese for a shopping list item, or null. Takes "2 Eggs", "bananas", "Milk!" and so on.
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 function viWord(text) {
